@@ -472,6 +472,7 @@ function footer(L) {
         <li><a href="${L("privacy/")}">Privacy Policy</a></li>
         <li><a href="${L("policies/")}">Service Policies</a></li>
         <li><a href="${L("review/")}">Leave a review</a></li>
+        <li><a href="https://mannpatel.me/">Website by Mann Patel</a></li>
       </ul>
     </div>
   </div>
