@@ -27,6 +27,11 @@ export default async function () {
         assert(r.wide <= 0, `${width}px: the page scrolls sideways by ${r.wide}px`);
         assert(!r.flat && r.count !== 0, `${width}px: the house should be drawn`);
         assert(r.h1 === 1, `${width}px: one h1`);
+        const bar = () => p.getAttribute("meta[name=theme-color]", "content");
+        assert(await bar() === "#b5e2f2", `${width}px: the browser bar starts sky blue, got ${await bar()}`);
+        await p.evaluate(() => scrollTo({ top: document.querySelector(".after").offsetTop, behavior: "instant" }));
+        await run(p, 1);
+        assert(await bar() === "#071b3a", `${width}px: and ends night navy, got ${await bar()}`);
         assert(!p.errors.length && !bad.length, `${width}px: ${p.errors.concat(bad).join("; ")}`);
         await p.context().close();
       }

@@ -329,7 +329,9 @@ const mon=+new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',month:'nu
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,cv=$('#home'),stage=$('#stage'),chs=$$('.ch'),LAST=chs.length-1;let narrow=innerWidth<900,still=calm,H=null;
 try{H=Home3D(cv,narrow,{season})}catch(e){console.warn(e)}
 const hx=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255);
-const BG=['#b5e2f2','#c3e7f4','#d3edf5','#e3f1f0','#f5ebd2','#f2e0b8','#efd9ae','#071b3a'].map(hx);
+const DAY=['#b5e2f2','#c3e7f4','#d3edf5','#e3f1f0','#f5ebd2','#f2e0b8','#efd9ae','#071b3a'],BG=DAY.map(hx);
+// The phone's browser bar follows the page from morning to night.
+const tint=c=>{const m=$('meta[name=theme-color]');if(m&&m.content!=c)m.content=c};
 //        target x,y,z       yaw  pitch  half-width, half-height, wide
 const HOME=[3.4,.25,3.4,.785,.60,5.5,3.75,0],WIDE=()=>[3.4,narrow?2.9:2.7,3.4,.785,.2,narrow?9.4:12.5,7.2,1],LIV=[1.72,.48,5.15,.72,.52,2.75,1.95,0];
 const K=[HOME,[1.6,.5,1.45,.50,.56,2.35,1.95,0],[5.0,.42,1.7,.74,.60,2.45,2.0,0],null,null,null,[3.4,.25,3.4,.60,.58,5.5,3.75,0],[4.35,.45,4.25,.88,.52,4.5,3.1,0]];
@@ -351,7 +353,7 @@ const frame=dt=>{
   s.tgt=[cur[0],cur[1],cur[2]];s.yaw=cur[3]+(game?0:drag)*(1-wd*.6)+(still||game?0:Math.sin(T*.32)*.07*(1-wd*.5));s.pitch=cur[4];s.W=cur[5];s.H=cur[6];s.eff=narrow?.96:mix(.6,1,wd);s.off=narrow?[0,mix(-.05,-.16,wd)]:[mix(.39,a==LAST?.44:.27,wd),mix(0,-.12,wd)];
   const bt=sm(.1,.9,a==b?0:t);s.bg=BG[a].map((v,n)=>mix(v,BG[b][n],bt));document.body.style.setProperty('--bg',`rgb(${s.bg.map(v=>Math.round(v*255)).join()})`);
   const vl=n=>n>0&&n<6?1:n==LAST?(narrow?0:.86):(n?.55:.3)*(1-wd);stage.style.setProperty('--veil',mix(vl(a),vl(b),a==b?0:t).toFixed(3));
-  const night=a==LAST?1:b==LAST?t:0,dk=night>.5;if((mode=='d')!=dk||!mode){mode=dk?'d':'l';document.documentElement.classList.toggle('dark',dk);document.documentElement.style.setProperty('--ink',dk?'#fff':'#0a2d5c')}
+  tint(DAY[a]);const night=a==LAST?1:b==LAST?t:0,dk=night>.5;if((mode=='d')!=dk||!mode){mode=dk?'d':'l';document.documentElement.classList.toggle('dark',dk);document.documentElement.style.setProperty('--ink',dk?'#fff':'#0a2d5c')}
   const cosy=i==5&&scene=='movie'&&p>.12&&p<.9?.6:0;nx+=(cosy-nx)*(1-Math.exp(-dt*5));s.night=Math.max(sm(.15,.9,night),nx);
   const w1=(n)=>calm?1:i>n?1:i<n?0:sm(.24,.72,p),man=s.mann={room:'living',p:1,act:'wave'};let pet=null;s.scene=null;s.lid=0;s.bag=0;s.sleep=0;s.fall=i==4?0:wd>.3?1:.6;s.yard=i==4?0:1;s.kind=i==4?q.t:null;
   H.setRooms(i==4?q.bd:1,i==4?q.ba:1);
