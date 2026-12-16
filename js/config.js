@@ -18,6 +18,10 @@ window.NR_CONFIG = {
     notice: "I'm still getting Nest & Rest ready, so I'm not taking bookings yet. Have a look around: prices and services are all here."
   },
 
+  /* Which home page the site shows. "3d": the animated 3D house, with the waitlist while launch.open is false.
+     "classic": the earlier page (the CN Tower at dawn). After changing it, run `node tools/build.mjs` and push. */
+  homePage: "3d",
+
   business: {
     name: "Nest & Rest Cleaning",
     tagline: "We clean. You rest.",

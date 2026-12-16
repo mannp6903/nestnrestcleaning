@@ -10,6 +10,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import guideList from "./guides.mjs";
 import { districtScene } from "./landmarks.mjs";
+import home3d from "./home3d.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -42,7 +43,9 @@ const YEAR = new Date().getFullYear();
 const TODAY = new Date().toISOString().slice(0, 10);
 // Version tags from each file's contents, so browsers fetch the new CSS and JS as soon as a change is published.
 const ver = (f) => crypto.createHash("sha1").update(fs.readFileSync(path.join(ROOT, f))).digest("hex").slice(0, 8);
-const ASSET_V = { css: ver("css/site.css"), config: ver("js/config.js"), site: ver("js/site.js"), assistCss: ver("css/assistant.css"), assistJs: ver("js/assistant.js") };
+const ASSET_V = { css: ver("css/site.css"), config: ver("js/config.js"), site: ver("js/site.js"), assistCss: ver("css/assistant.css"), assistJs: ver("js/assistant.js"), home3dCss: ver("css/home3d.css"), home3d: ver("js/home3d.js") };
+// Which home page to build: "3d" (tools/home3d.mjs) or "classic" (the page further down). homePage in js/config.js.
+const HOME3D = C.homePage === "3d";
 
 /* ---------- helpers ---------- */
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -124,6 +127,8 @@ const SOON = !!(C.launch && C.launch.open === false);
 const SOON_BADGE = SOON ? String(C.launch.badge || "Opening soon").trim() : "";
 const SOON_NOTE = SOON ? String(C.launch.notice || "").trim() : "";
 if (SOON) Object.assign(ACT, { book: SOON_BADGE, short: SOON_BADGE, again: SOON_BADGE, go: "Booking opens soon", minutes: "Booking opens soon." });
+// The waitlist form is on the 3D home page while it's opening soon; the privacy policy describes it then.
+const WAITLIST = SOON && HOME3D;
 const soonBadge = () => `<span class="soon-badge">${ic("i-clock")}<span>${esc(SOON_BADGE)}</span></span>`;
 // In place of a form while the business is getting ready.
 const soonBox = (L, title) => `<div class="soon-box" data-soon>
@@ -880,7 +885,7 @@ function answerBlock(L, { q, a, id = "answer", hue = "", inHero = false }) {
 // Only h1 and h2, and only a stop that ends a line (before <br>, a closing </span> or the end of the heading). The words don't change.
 const tidyStops = (html) => html.replace(/<(h[12])(\b[^>]*)>([\s\S]*?)<\/\1>/g, (m, tag, attrs, inner) =>
   `<${tag}${attrs}>${inner.replace(/([^\s.>])\.(?=<br>|<\/span>|$)/g, '$1<span class="stop">.</span>')}</${tag}>`);
-function page({ depth, pathOut, title, description, body, schemas = [], pageType, minimal = false, noBar = false, noindex = false, ogImage = "assets/og-image.jpg" }) {
+function page({ depth, pathOut, title, description, body, schemas = [], pageType, minimal = false, noBar = false, noindex = false, ogImage = "assets/og-image.jpg", own = false }) {
   const L = linker(depth);
   const canonical = SITE + "/" + pathOut.replace(/index\.html$/, "");
   // Titles end in the short brand name so Google doesn't cut them off.
@@ -891,7 +896,7 @@ function page({ depth, pathOut, title, description, body, schemas = [], pageType
   const headInner = `${THEME_BOOT}
 <title>${esc(shortTitle)}</title>
 <meta name="description" content="${esc(description)}">
-${noindex ? '<meta name="robots" content="noindex">\n' : ""}<meta name="theme-color" content="#FFFFFF">
+${noindex ? '<meta name="robots" content="noindex">\n' : ""}<meta name="theme-color" content="${own ? "#B5E2F2" : "#FFFFFF"}">
 <link rel="canonical" href="${canonical}">
 <meta property="og:type" content="${pageType === "article" ? "article" : "website"}">
 <meta property="og:locale" content="en_CA">
@@ -911,14 +916,15 @@ ${noindex ? '<meta name="robots" content="noindex">\n' : ""}<meta name="theme-co
 <link rel="icon" type="image/svg+xml" href="${L("assets/logo-mark.svg")}">
 <link rel="icon" type="image/png" sizes="48x48" href="${L("assets/favicon-48.png")}">
 <link rel="apple-touch-icon" href="${L("assets/apple-touch-icon.png")}">
-<link rel="preload" href="${L("assets/fonts/fraunces-soft.woff2")}" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="${L("assets/fonts/figtree.woff2")}" as="font" type="font/woff2" crossorigin>
-${pageType === "home" ? `<link rel="preload" as="image" type="image/webp" href="${L("assets/hero/cn-tower-dawn-600.webp")}" media="(max-width: 29.99em)" fetchpriority="high">
+${own ? "" : `<link rel="preload" href="${L("assets/fonts/fraunces-soft.woff2")}" as="font" type="font/woff2" crossorigin>
+`}<link rel="preload" href="${L("assets/fonts/figtree.woff2")}" as="font" type="font/woff2" crossorigin>
+${pageType === "home" && !own ? `<link rel="preload" as="image" type="image/webp" href="${L("assets/hero/cn-tower-dawn-600.webp")}" media="(max-width: 29.99em)" fetchpriority="high">
 <link rel="preload" as="image" type="image/webp" href="${L("assets/hero/cn-tower-dawn-892.webp")}" media="(min-width: 30em) and (max-width: 59.99em)" fetchpriority="high">
 <link rel="preload" as="image" type="image/webp" href="${L("assets/hero/cn-tower-dawn-2560.webp")}" media="(min-width: 60em)" fetchpriority="high">
-` : ""}<link rel="stylesheet" href="${L("css/site.min.css")}?v=${ASSET_V.css}">
+` : ""}<link rel="stylesheet" href="${own ? `${L("css/home3d.min.css")}?v=${ASSET_V.home3dCss}` : `${L("css/site.min.css")}?v=${ASSET_V.css}`}">
 ${ld}`;
-  const bodyInner = `${ICONS}
+  // own: the page brings its own header, main and footer (the 3D home page), so only the scripts follow it.
+  const bodyInner = `${own ? body(L) : `${ICONS}
 <a class="skip" href="#main">Skip to content</a>
 ${minimal ? "" : announceBar()}
 ${header(L, { minimal, current: pageType })}
@@ -927,10 +933,11 @@ ${body(L)}
 </main>
 ${minimal ? "" : footer(L)}
 ${noBar ? "" : actionBar(L)}
-<div class="toast" data-toast role="status" aria-live="polite" hidden></div>
+<div class="toast" data-toast role="status" aria-live="polite" hidden></div>`}
 <script${DEFER} src="${L("js/config.js")}?v=${ASSET_V.config}"></script>
 ${PREVIEW_DIR ? "<script>window.NR_CONFIG.preview = true;</script>" : ""}
-<script${DEFER} src="${L("js/site.min.js")}?v=${ASSET_V.site}"></script>`;
+<script${DEFER} src="${L("js/site.min.js")}?v=${ASSET_V.site}"></script>${own ? `
+<script${DEFER} src="${L("js/home3d.min.js")}?v=${ASSET_V.home3d}"></script>` : ""}`;
   const isPreviewRoot = PREVIEW_DIR && pathOut === "index.html";
   const html = isPreviewRoot
     ? `${headInner}\n<div class="page" data-page="${pageType}" data-root="${depth ? "../".repeat(depth) : "./"}">${bodyInner}</div>\n`
@@ -941,14 +948,14 @@ ${PREVIEW_DIR ? "<script>window.NR_CONFIG.preview = true;</script>" : ""}
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 ${headInner}
 </head>
-<body data-page="${pageType}" data-root="${depth ? "../".repeat(depth) : "./"}"${CHAT && pageType !== "book" && !PREVIEW_DIR ? " data-chat" : ""}${ASSIST && pageType !== "book" && !PREVIEW_DIR ? ` data-assist="${L("css/assistant.min.css")}?v=${ASSET_V.assistCss}" data-assist-js="${L("js/assistant.min.js")}?v=${ASSET_V.assistJs}"` : ""}>
+<body data-page="${pageType}" data-root="${depth ? "../".repeat(depth) : "./"}"${CHAT && pageType !== "book" && !own && !PREVIEW_DIR ? " data-chat" : ""}${ASSIST && pageType !== "book" && !own && !PREVIEW_DIR ? ` data-assist="${L("css/assistant.min.css")}?v=${ASSET_V.assistCss}" data-assist-js="${L("js/assistant.min.js")}?v=${ASSET_V.assistJs}"` : ""}>
 ${bodyInner}
 </body>
 </html>
 `;
   const file = path.join(OUT, pathOut);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, tidyStops(html));
+  fs.writeFileSync(file, own ? html : tidyStops(html));
   return canonical;
 }
 
@@ -1288,11 +1295,19 @@ function contactSection(L) {
 </section>`;
 }
 
-urls.push(page({
+const HOME_META = {
   depth: 0, pathOut: "index.html", pageType: "home",
   title: `Home Cleaning in Scarborough & North York | ${B.name}`,
   description: `Careful home cleaning in Scarborough and North York, Toronto, from ${money(C.services.regular.base)}. See your price in seconds, book in two minutes, pay after your clean.`,
   schemas: [websiteSchema(), homeFaq.schema],
+};
+if (HOME3D) urls.push(page({ ...HOME_META, own: true, body: (L) => home3d(L, {
+  C, B, SOON, SOON_BADGE, SOON_NOTE, ACT, SENT_VIA, PHONE, ADDR, YEAR, TAX_TEXT, GUARANTEE_LINE, HOST_PATH, CAL, allServices,
+  plans: Object.keys(C.frequencies).filter((k) => C.frequencies[k].discount), faqs: C.faqs.filter((f) => f.on.includes("home")),
+  social: socialLinks(), esc, money, afterDiscount, hours
+}) }));
+else urls.push(page({
+  ...HOME_META,
   body: (L) => `
 <section class="hero hero-home">
   <div class="wrap hero-grid">
@@ -2738,7 +2753,8 @@ legalPage({
         <tbody>
           <tr><td>You request a booking</td><td>Name, mobile number, email (optional), street address and postal code, home type and size, anything unusual about the home you tell us (such as a basement), extras, ${CAL ? "the time you pick on our calendar" : "preferred day and arrival window"}, how we get in (for example a lockbox or concierge) and building details you add (parking, service elevator, visitor registration), pets, product preference, notes, ${NEWS ? "whether you'd like offers emails, " : ""}and how you'd like us to confirm.</td></tr>
           <tr><td>You ask us to text you a price</td><td>Your mobile number and the price details you chose.</td></tr>
-          <tr><td>You request a quote</td><td>Name, phone, email (optional), postal code, details about the space or property, and any notes you add.</td></tr>
+          ${WAITLIST ? `<tr><td>You join the waitlist</td><td>Your first name, email and postal code.</td></tr>
+          ` : ""}<tr><td>You request a quote</td><td>Name, phone, email (optional), postal code, details about the space or property, and any notes you add.</td></tr>
           <tr><td>You request a gift card</td><td>Your name, phone and email, the gift amount, the recipient's name, and optionally their email, postal code and your message.</td></tr>
           <tr><td>You leave a review</td><td>Rating, first name and last initial, neighbourhood (optional), the service, your review, and the phone or email you booked with so we can match it to your visit.</td></tr>
           <tr><td>You call, text, WhatsApp or email us</td><td>Your number or address and what you tell us.</td></tr>${ASSIST ? `
@@ -2753,14 +2769,15 @@ legalPage({
     { id: "use", h: "How we use it", html: () => `<ul>
       <li>To schedule, confirm and deliver your cleaning, and to get into your home as you've arranged.</li>
       <li>To contact you about your booking, quote, gift card, a change of plans or a problem with a visit.</li>
-      <li>To reply to you about your request by text, call or email, as you choose.</li>
+      <li>To reply to you about your request by text, call or email, as you choose.</li>${WAITLIST ? `
+      <li>To email you when bookings open, if you joined the waitlist.</li>` : ""}
       <li>To prepare quotes, keep payment and tax records, and meet our legal obligations.</li>
       <li>To publish your review on our website, using only your first name, last initial, neighbourhood and review, if you've sent us one.</li>
       <li>To improve our service, for example by learning which services clients book.</li>
       <li>To consider you for work, if you've asked about working with us.</li>${NEWS ? `
       <li>To email you seasonal offers, only if you ticked the offers box when you booked and then confirmed by email. Every offers email has an unsubscribe link.</li>` : ""}
     </ul><p>We do not sell or rent your personal information, and we don't use it for any purpose not listed here without asking you first.</p>` },
-    { id: "consent", h: "Your consent", html: () => `<p>When you send us a booking request, price request, quote request, gift card request or review, you agree to us using your information for the purposes above. You can withdraw your consent at any time by contacting us, subject to legal or contractual limits. If you do, we may not be able to provide some services.</p>
+    { id: "consent", h: "Your consent", html: () => `<p>When you send us a booking request, price request, quote request, gift card request or review${WAITLIST ? ", or join the waitlist" : ""}, you agree to us using your information for the purposes above. You can withdraw your consent at any time by contacting us, subject to legal or contractual limits. If you do, we may not be able to provide some services.</p>
       <p>We send you messages about your booking, quote or gift card, and occasionally ask for a review after a clean. When you ask us to text you a price, we text it once. We won't send you promotional emails or texts without your consent, and every message we send will tell you how to opt out.${NEWS ? " If you tick the offers box when you book, we email you a link to confirm, and send offers only once you've confirmed." : ""} If you ask us to stop, we'll stop within 10 business days, as Canada's Anti-Spam Legislation (CASL) requires.</p>` },
     { id: "sharing", h: "Who we share it with", html: () => `<p>We share personal information only with service providers who help us run the business, and only what they need:</p>
       <ul>
@@ -2780,7 +2797,8 @@ legalPage({
     { id: "keep", h: "How long we keep it", html: () => `<ul>
       <li><strong>Access codes and key instructions:</strong> deleted within ${P.accessCodeDeleteDays} days of your last scheduled visit, or sooner if you ask.</li>
       <li><strong>Client and booking records:</strong> kept while you're a client, then for as long as tax law requires (generally six years for financial records).</li>
-      <li><strong>Price and quote requests that don't become bookings:</strong> deleted within 12 months.</li>
+      <li><strong>Price and quote requests that don't become bookings:</strong> deleted within 12 months.</li>${WAITLIST ? `
+      <li><strong>Waitlist details:</strong> deleted within 12 months of bookings opening, or sooner if you ask.</li>` : ""}
       <li><strong>Job enquiries:</strong> deleted within 12 months if we don't hire you, or sooner if you ask.</li>
       <li><strong>Gift card records:</strong> kept until the gift card is used up, then for as long as tax law requires.</li>
       <li><strong>Reviews:</strong> kept while published. Ask us and we'll remove yours.</li>${NEWS ? `
@@ -2909,6 +2927,9 @@ fs.writeFileSync(path.join(OUT, "css/site.min.css"), compactCss(fs.readFileSync(
 // The chat assistant's styles and panel, loaded by a page only once the assistant starts (data-assist on <body>).
 fs.writeFileSync(path.join(OUT, "css/assistant.min.css"), compactCss(fs.readFileSync(path.join(ROOT, "css/assistant.css"), "utf8")));
 fs.writeFileSync(path.join(OUT, "js/assistant.min.js"), compactJs(fs.readFileSync(path.join(ROOT, "js/assistant.js"), "utf8")));
+// The 3D home page's own styles and script.
+fs.writeFileSync(path.join(OUT, "css/home3d.min.css"), compactCss(fs.readFileSync(path.join(ROOT, "css/home3d.css"), "utf8")));
+fs.writeFileSync(path.join(OUT, "js/home3d.min.js"), compactJs(fs.readFileSync(path.join(ROOT, "js/home3d.js"), "utf8")));
 fs.writeFileSync(path.join(OUT, "js/site.min.js"), compactJs(fs.readFileSync(path.join(ROOT, "js/site.js"), "utf8")));
 
 console.log(`Built ${urls.length} pages into ${OUT}`);

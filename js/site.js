@@ -1544,7 +1544,7 @@
   function newIds(prefix) { return { ref: newRef(prefix), attempt: newAttempt() }; }
   // Only an explicit success counts as sent. An empty, unreadable or unexpected reply is treated as a failure,
   // so the customer is never told "sent" without that confirmation.
-  // form: booking | quote | gift | review | pricetext | change. ids: { ref, attempt }, kept by the form until a success.
+  // form: booking | quote | gift | review | pricetext | change | waitlist. ids: { ref, attempt }, kept by the form until a success.
   function send(data, form, ids) {
     if (PREVIEW || !C.delivery || C.delivery.provider === "none") return Promise.resolve({ skipped: true });
     if (C.delivery.provider === "sheet" || C.delivery.provider === "webhook") return sendRecord(data, form, ids || newIds("NR"), C.delivery.provider);
@@ -1697,6 +1697,48 @@
           "&body=" + encodeURIComponent(body) + "\">email it to us</a>" + (B.phone ? " or call " + esc(B.phoneDisplay) : "") + ".";
         err.hidden = false;
       }).then(function () { btn.disabled = false; btn.innerHTML = submitLabel; });
+    });
+  }
+
+  /* ---------- Waitlist (the 3D home page, while opening soon) ---------- */
+  // Name, postal area and email, sent the same way as every other form. Nothing is kept in the browser, and analytics
+  // only learns that someone joined and whether they're in the service area.
+  function bindWaitlist() {
+    var form = $("[data-waitlist-form]");
+    if (!form) return;
+    var n = $("#wn", form), pc = $("#wp", form), em = $("#we", form), btn = $('button[type="submit"]', form), label = btn.textContent;
+    var err = $("[data-w-error]", form), done = $("[data-w-done]"), ids = null;
+    function check(el) {
+      var v = el.value.trim(), m = "";
+      if (el === n && !v) m = "Add your first name.";
+      if (el === pc && !zoneFor(v)) m = "Enter a postal code like M1B 2K3.";
+      if (el === em && (!v || !emailOk(v))) m = "Enter an email like name@example.com.";
+      fieldError(el, m);
+      return !m;
+    }
+    form.addEventListener("input", function (e) { if (e.target.classList.contains("invalid")) check(e.target); });
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (btn.disabled) return;
+      var bad = [n, pc, em].filter(function (el) { return !check(el); })[0];
+      if (bad) { bad.focus(); return; }
+      var z = zoneFor(pc.value), name = n.value.trim(), mail = em.value.trim();
+      var data = { _subject: "Waitlist: " + name + ", " + z.fsa, _template: "table", _captcha: "false", _replyto: mail, _honey: $('[name="_honey"]', form).value,
+        "Name": name, "Email address": mail, "Postal code": pc.value.trim().toUpperCase(), "Area": z.area || "Outside Scarborough and North York",
+        "Agreed to": "One email when bookings open, asked for on the home page" };
+      ids = ids || newIds("WAIT");
+      err.hidden = true; btn.disabled = true; btn.textContent = "Sending…";
+      send(data, "waitlist", ids).then(function (res) {
+        ids = null;
+        track("generate_lead", { form: "waitlist", area: z.area || "outside" }, true);
+        done.innerHTML = "<b>" + (res && res.skipped ? "Preview only." : "You’re on the list, " + esc(name) + ".") + "</b>" +
+          (z.area ? "I’ll email you when bookings open." : esc(z.fsa) + " is outside Scarborough and North York, where I clean for now. I’ll email you if that changes.");
+        form.hidden = true; done.hidden = false; done.focus({ preventScroll: true });
+      }).catch(function () {
+        err.innerHTML = 'That didn’t send. Please <a href="mailto:' + B.email + "?subject=" + encodeURIComponent("Waitlist: " + z.fsa) +
+          "&body=" + encodeURIComponent("Hi " + B.ownerFirstName + ", please email me when bookings open.\n\nName: " + name + "\nPostal code: " + pc.value.trim().toUpperCase()) + '">email me instead</a>.';
+        err.hidden = false;
+      }).then(function () { btn.disabled = false; btn.textContent = label; });
     });
   }
 
@@ -2213,6 +2255,7 @@
   initAssistant();
   initRise();
   bindQuote();
+  bindWaitlist();
   bindChange();
   bindReview();
   bindGift();

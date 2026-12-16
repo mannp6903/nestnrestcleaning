@@ -23,6 +23,12 @@ What they share, and what this site does about it:
 - **A big phone number in the header** on all three. Mann keeps his number private, so email and the chat assistant do
   that job.
 
+## The 3D home page
+
+The home page is one day told by a 3D house: morning sky `#B5E2F2`, afternoon sand `#EFD9AE`, night navy `#071B3A`. It uses
+the same navy, teal, sky and sand, Figtree for everything and Fraunces only for "You rest.", with its own stylesheet
+(`css/home3d.css`). The rest of this page describes every other page and the classic home page.
+
 ## Colour
 
 Brand colours never change; role colours switch in dark mode (`:root[data-theme="dark"]` and the system setting).

@@ -43,7 +43,9 @@ export function startServer(root = ROOT) {
 const BUILD = path.join(ROOT, "tools/build.mjs");
 // The checks test the site as it is once it's open for bookings, whatever launch.open says in js/config.js today.
 // tools/qa/launch.test.mjs builds the "opening soon" version on purpose (its patch runs after this one).
-export const OPEN_PATCH = "if (window.NR_CONFIG.launch) window.NR_CONFIG.launch.open = true;\n";
+// They also read the classic home page, which home.test.mjs and others describe in detail, so switching back to it stays safe.
+// tools/qa/home3d.test.mjs checks the 3D home page (homePage: "3d"), opening soon and open.
+export const OPEN_PATCH = "if (window.NR_CONFIG.launch) window.NR_CONFIG.launch.open = true;\nwindow.NR_CONFIG.homePage = \"classic\";\n";
 const runBuild = (dir, patch) => execFileSync(process.execPath, [BUILD, "--out", dir], { env: { ...process.env, NR_CONFIG_PATCH: OPEN_PATCH + (patch || "") }, stdio: "pipe" });
 
 // The open copy of the site that tools/qa/run.mjs serves and the checks read (built pages, sitemap): see OPEN_PATCH.

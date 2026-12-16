@@ -6,6 +6,8 @@ It's built to turn visitors into booked clients and to rank on Google for local 
 ## Opening soon (switched on now)
 
 While Mann gets the business ready, the site says so and takes no requests: `launch.open` is `false` in `js/config.js`.
+The 3D home page (below) has the one form that sends anything: the waitlist. Each person who joins arrives by email with
+their first name, email address, postal code and area, ready to email when bookings open.
 The home page's hero and the top bar of every page say "Opening soon" with the notice from `launch.notice`. The header
 and phone buttons say "Opening soon" and lead to a page that explains. There's no booking form, quote form, "Text me this
 price", gift card form, change form or review form, and Google isn't told the site takes bookings. Prices, services,
@@ -15,11 +17,27 @@ until the site opens.
 **When you're ready for clients:** in `js/config.js`, change `launch: { open: false, ... }` to `open: true`, then run
 `node tools/build.mjs` and push. Everything comes back at once.
 
+## The 3D home page
+
+`homePage: "3d"` in `js/config.js` shows the animated house: it opens, Mann cleans it room by room as people scroll, it
+grows to show a price, and it goes to sleep at night beside the waitlist. **To go back to the earlier home page**, change
+it to `"classic"`, run `node tools/build.mjs` and push.
+
+- **Files:** markup in `tools/home3d.mjs`, styles in `css/home3d.css` (it doesn't load `css/site.css`), the house and the
+  page's behaviour in `js/home3d.js`. Prices, times, the room checklist, services, questions and contact details come from
+  `js/config.js`, so they never differ from the rest of the site. The season outside follows today's date in Toronto.
+- **Waitlist:** `bindWaitlist()` in `js/site.js` sends it the same way as every other form (`delivery`). It shows only while
+  `launch.open` is `false`; once open, the same spots say "Request a clean" and the price box leads into the booking form.
+- **Older devices:** without WebGL the page shows a still picture (`assets/hero/home-3d.jpg`); with "reduce motion" on,
+  nothing moves. There's a pause button either way for everyone else.
+- The chat assistant and Chatwoot don't appear on this page.
+- **Checks:** `node tools/qa/run.mjs home3d`. The other checks read the classic home page, so it stays safe to switch back to.
+
 ## Pages
 
 | Page | Purpose |
 |---|---|
-| `/` | Home, kept short: a strong navy hero ("We clean. You rest.", Mann in the first person with the starting price, Request a clean, three promises, the instant price box, over a photo of Toronto's skyline and the CN Tower at dawn), Services & prices (four cards, then plans, extras and the services priced by quote), How to book (three steps, Mann, and the booking terms), questions, and Contact (email, hours, areas, the postal check and help with a booking) |
+| `/` | Home: the 3D page above. The classic version is kept short: a strong navy hero ("We clean. You rest.", Mann in the first person with the starting price, Request a clean, three promises, the instant price box, over a photo of Toronto's skyline and the CN Tower at dawn), Services & prices (four cards, then plans, extras and the services priced by quote), How to book (three steps, Mann, and the booking terms), questions, and Contact (email, hours, areas, the postal check and help with a booking) |
 | `/pricing/` | Links to Estimate, Prices, Plans, Extras and Compare; every price by home size and type (one service's table at a time), plans you can choose, extras, a folded room-by-room comparison of regular, deep and move-out cleaning, pricing FAQ |
 | `/book/` | Focused 3-step booking request: your home → plan & preferred time → your details, ending with "Check your clean", a full review with an Edit link on every detail. From a price box, the service and home show as one card with Edit; from a plan, that plan arrives selected. Extras, unusual homes, visit preferences and referrals fold into sections that say what's chosen. With a Cal.com link set: your home & plan → your details → pick a confirmed time on your calendar |
 | `/services/<service>/` | One page per service (regular, deep, move-in/out, kitchen & bath, residence care, office), each with its own price table and, room by room, what's included, what's a paid extra and what isn't included |
