@@ -46,7 +46,7 @@ const BUILD = path.join(ROOT, "tools/build.mjs");
 // They also read the classic home page, which home.test.mjs and others describe in detail, so switching back to it stays safe.
 // tools/qa/home3d.test.mjs checks the 3D home page (homePage: "3d"), opening soon and open.
 export const OPEN_PATCH = "if (window.NR_CONFIG.launch) window.NR_CONFIG.launch.open = true;\nwindow.NR_CONFIG.homePage = \"classic\";\n";
-const runBuild = (dir, patch) => execFileSync(process.execPath, [BUILD, "--out", dir], { env: { ...process.env, NR_CONFIG_PATCH: OPEN_PATCH + (patch || "") }, stdio: "pipe" });
+export const runBuild = (dir, patch) => execFileSync(process.execPath, [BUILD, "--out", dir], { env: { ...process.env, NR_CONFIG_PATCH: OPEN_PATCH + (patch || "") }, stdio: "pipe" });
 
 // The open copy of the site that tools/qa/run.mjs serves and the checks read (built pages, sitemap): see OPEN_PATCH.
 export function buildOpenCopy() {

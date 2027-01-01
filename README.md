@@ -12,7 +12,8 @@ The home page's hero and the top bar of every page say "Opening soon" with the n
 and phone buttons say "Opening soon" and lead to a page that explains. There's no booking form, quote form, "Text me this
 price", gift card form, change form or review form, and Google isn't told the site takes bookings. Prices, services,
 guides and the postal code check all stay, so people can see what to expect. The chat assistant can't be switched on
-until the site opens.
+until the site opens. Every page offers the waitlist (`joinBtn()` in `tools/build.mjs`), since most visitors from Google land
+on a service, area or guide page, not the home page. `/book/` is hidden from Google (`noindex`, out of the sitemap) until you open.
 
 **When you're ready for clients:** in `js/config.js`, change `launch: { open: false, ... }` to `open: true`, then run
 `node tools/build.mjs` and push. Everything comes back at once.
@@ -29,7 +30,8 @@ it to `"classic"`, run `node tools/build.mjs` and push.
 - **Waitlist:** `bindWaitlist()` in `js/site.js` sends it the same way as every other form (`delivery`). It shows only while
   `launch.open` is `false`; once open, the same spots say "Request a clean" and the price box leads into the booking form.
 - **Older devices:** without WebGL the page shows a still picture (`assets/hero/home-3d.jpg`); with "reduce motion" on,
-  nothing moves. There's a pause button either way for everyone else.
+  nothing moves. A device that can't manage 15 frames a second, even with fewer pixels, rests on the still 3D house after a
+  second or two, and the button plays it again. Everyone else has a pause button.
 - The chat assistant and Chatwoot don't appear on this page.
 - **Checks:** `node tools/qa/run.mjs home3d`. The other checks read the classic home page, so it stays safe to switch back to.
 
@@ -41,19 +43,20 @@ it to `"classic"`, run `node tools/build.mjs` and push.
 | `/pricing/` | Links to Estimate, Prices, Plans, Extras and Compare; every price by home size and type (one service's table at a time), plans you can choose, extras, a folded room-by-room comparison of regular, deep and move-out cleaning, pricing FAQ |
 | `/book/` | Focused 3-step booking request: your home → plan & preferred time → your details, ending with "Check your clean", a full review with an Edit link on every detail. From a price box, the service and home show as one card with Edit; from a plan, that plan arrives selected. Extras, unusual homes, visit preferences and referrals fold into sections that say what's chosen. With a Cal.com link set: your home & plan → your details → pick a confirmed time on your calendar |
 | `/services/<service>/` | One page per service (regular, deep, move-in/out, kitchen & bath, residence care, office), each with its own price table and, room by room, what's included, what's a paid extra and what isn't included |
+| `/services/condo-cleaning/` | Condo and apartment cleaning: the regular, deep and move-out prices for condos, what to tell us about the front desk, elevator and parking, and the neighbourhoods with condos. Not a separate service to book |
 | `/areas/<district>/` | Scarborough and North York, with their neighbourhoods and postal codes |
 | `/areas/<district>/<neighbourhood>/` | 12 neighbourhood pages (Agincourt, Malvern, Guildwood, Birch Cliff, Highland Creek, Wexford, Willowdale, Don Mills, York Mills, Bayview Village, Bathurst Manor, Lawrence Manor) |
 | `/services/airbnb-cleaning/` | Airbnb and short-term rental hosts: the same-day turnover timeline, what every turnover covers room by room, prices per turnover, the host package and first-turnover offer, why hosts book Mann, three steps to start, a postal check, host questions, and the host form in two steps (you and your listing; then turnovers a month, checkout and check-in times, linens and a listing link), with progress above and Back keeping every answer |
 | `/realtors/` | Listing-prep, move-out and between-tenant cleaning for realtors, landlords and property managers, with a quote form |
 | `/gift/` | Gift a clean: gift card request form (pay by e-Transfer, never expires) |
-| `/guides/` | Five helpful articles: Scarborough & North York house cleaning prices (2026), move-out checklist, deep vs regular, preparing for a cleaner, how often to clean. Each opens with its question and a short answer |
+| `/guides/` | Five helpful articles: how much house cleaning costs in Toronto, move-out checklist, deep vs regular, preparing for a cleaner, how often to clean. Each opens with its question and a short answer |
 | `/vision/` | Our vision: Mann's note, what we believe, always/never promises, the road ahead, hours given back, work with us |
 | `/help/` | Help with a booking: a change request form (booking reference, the change, and how to reply: text, call or email), email links as another way, what happens after a request, reply times, codes and saved details |
 | `/review/` | Review form to text clients after each clean (no rewards for reviews: Google and the Competition Bureau forbid undisclosed incentives). Hidden from search engines. |
 | `/privacy/` | Privacy Policy (PIPEDA) |
 | `/policies/` | Service Policies: booking, cancellation, payment, re-clean, gift cards, damage, keys, pets, safety |
 
-Each page has its own title, description, social-share card and structured data (Service, FAQ, Article, breadcrumbs) and is listed in `sitemap.xml`. The review page and the 404 page are marked `noindex`.
+Each page has its own title, description, social-share card and structured data (Service, FAQ, Article, breadcrumbs) and is listed in `sitemap.xml`. The review page, the 404 page and, until you open, the booking page are marked `noindex`. Titles stay within 60 characters (the build stops if one doesn't; the "| Nest & Rest" ending is dropped when it wouldn't fit). A page's date in the sitemap moves only when its words, title or structured data change, not on every build.
 
 **Written for search engines and AI assistants too.** Most AI crawlers (ChatGPT's, Claude's, Perplexity's) don't run JavaScript, so everything they need is in each page's HTML:
 
@@ -218,6 +221,7 @@ The checks cover:
 - **v8:** the desktop hero's headline, button, price box and art on the first screen; the home page within 6 desktop and 10 phone screens; the Help page's change request (sent, failed, by text or by email) and its Google Sheet tab; "Request a clean" everywhere, and the re-clean's hours always described as a window for reporting.
 - **v7:** no placeholder on any page, the landmark art's names, and the home price box and booking agreeing with the pricing formula.
 - **home:** the short home page: one main action in the hero, the four service cards, plans, quote paths, How to book, Contact, and nothing left over from the long page. **host:** the Airbnb host page, its form and the ways into it.
+- **seo:** titles that fit and aren't repeated, no promise of a booking and no dead end while it's opening soon, the waitlist within reach of every page, sitemap dates that move only when a page does, guides linked from the pages they help, and the condo page's prices.
 - **chatbot:** the chat assistant's prices against every price table and the booking form, its request checks, rate limit and tool loop (with a stand-in model, no key needed), the knowledge file being current, and the chat panel: asking, links, errors, New chat, phones and desktops, privacy text. `cd chatbot && npm run check` also runs the Worker with Anthropic's real SDK.
 - **v5:** plans you can choose, prices that say what they're for, the price-box card and folded sections in booking, paged dates, pricing jump links, stage-matched words, service pages that lead with what's covered, the type scale, contrast of the new parts, and a complete phone booking (with a failed send and a retry) at 360, 390 and 430px.
 

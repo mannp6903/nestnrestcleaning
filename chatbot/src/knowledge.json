@@ -690,7 +690,15 @@
   },
   {
    "q": "Do I need a contract?",
-   "a": "No contract is needed to start. Most offices begin with a single visit, then choose a schedule."
+   "a": "No. You can start with a single visit, then choose a schedule if it suits you."
+  },
+  {
+   "q": "Do you clean apartments as well as condos?",
+   "a": "Yes. Apartments and condos are cleaned the same way, at the same prices. A studio is priced as 1 bedroom."
+  },
+  {
+   "q": "My building has a concierge. What do I need to do?",
+   "a": "Choose concierge under Getting in when you book. If your building registers visitors, tick that box and we'll give you the cleaner's name to pass on. If the service elevator has to be booked, add the times your building allows in your notes."
   },
   {
    "q": "Which areas do you serve?",

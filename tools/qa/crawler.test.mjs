@@ -95,7 +95,7 @@ export default async function () {
       assert(i > -1 && i < body, `${pg}: the answer should open the article`);
     }
     const guide = read("/guides/house-cleaning-cost-toronto/");
-    assert(words(guide).includes("House cleaning prices in Scarborough & North York (2026)") && guide.includes(`Prices reviewed <time datetime="${reviewed}">`), "the price guide is dated and names the districts");
+    assert(words(guide).includes("How much does house cleaning cost in Toronto?") && /Scarborough and North York/.test(words(guide)) && guide.includes(`Prices reviewed <time datetime="${reviewed}">`), "the price guide is dated and names the districts");
   });
 
   // Neighbourhood pages earn their place with what only that place has (Google's doorway-page policy asks for usefulness).

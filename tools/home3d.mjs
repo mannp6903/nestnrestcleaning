@@ -3,7 +3,7 @@
 // an Airbnb turnover, and night, where the waitlist is (or the way into booking, once launch.open is true).
 // Every price, promise, question and link comes from js/config.js through the helpers tools/build.mjs passes in.
 export default function home3d(L, h) {
-  const { C, B, SOON, SOON_BADGE, SOON_NOTE, ACT, SENT_VIA, PHONE, ADDR, YEAR, TAX_TEXT, GUARANTEE_LINE, HOST_PATH, CAL,
+  const { C, B, SOON, SOON_BADGE, SOON_NOTE, ACT, SENT_VIA, PHONE, ADDR, YEAR, TAX_TEXT, GUARANTEE_LINE, HOST_PATH, CONDO_PATH, CAL,
     allServices, plans, faqs, social, esc, money, afterDiscount, hours } = h;
   const me = esc(B.ownerFirstName), reg = C.services.regular, f = C.offers.founding, on = !!(f && f.active), pet = C.addons.find((a) => a.id === "pets");
   const hrs = (n) => (n % 1 ? Math.floor(n) + "½" : n) + " hours";
@@ -73,8 +73,8 @@ export default function home3d(L, h) {
       ? `<li><b>Pick a time</b><p>Choose a real opening on ${me}’s calendar, any day of the week.</p></li><li><b>You’re confirmed</b><p>By email, straight away. You pay after the clean.</p></li>`
       : `<li><b>Request your day</b><p>Pick a preferred day and arrival window, any day of the week, or say you’re flexible.</p></li><li><b>${me} confirms</b><p>${me} replies ${esc(B.replyPromise)} to agree your time and final price. You pay after the clean.</p></li>`}</ol></div>
 
-  <div class="wrap" id="services"><h2>Services</h2><ul class="sv">${rows}</ul>
-    <div class="more" id="plans"><p>${plans.length ? `Regular plans: ${plans.map((k) => `${esc(C.frequencies[k].label.toLowerCase())} ${C.frequencies[k].discount}% off`).join(", ")}.` : ""}</p><a class="tl2" href="${L("pricing/")}">See every price and extra</a></div></div>
+  <div class="wrap" id="services"><h2>Cleaning services</h2><ul class="sv">${rows}</ul>
+    <div class="more" id="plans"><p>${plans.length ? `Regular plans: ${plans.map((k) => `${esc(C.frequencies[k].label.toLowerCase())} ${C.frequencies[k].discount}% off`).join(", ")}.` : ""}</p><a class="tl2" href="${L("pricing/")}">See every price and extra</a> <a class="tl2" href="${L(CONDO_PATH)}">Condo cleaning prices</a></div></div>
 
   <div class="wrap"><div class="qa" id="faq"><h2>Questions</h2>
     ${faqs.map((q) => `<details><summary>${esc(q.q)}</summary><p>${esc(q.a)}</p></details>`).join("\n    ")}</div></div>
