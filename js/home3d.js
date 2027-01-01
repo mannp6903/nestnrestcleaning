@@ -326,7 +326,7 @@ let shown=0,goal=0;const upd=()=>{const p=price(),h=hours();goal=Math.round(p*(1
  if(calm||!H)$('#amt').textContent='$'+(shown=goal)};
 // ---- the season outside is Toronto's, today
 const mon=+new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',month:'numeric'}).format(new Date),season=mon==12||mon<4?'winter':mon<6?'spring':mon<9?'summer':'autumn';
-const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,cv=$('#home'),stage=$('#stage'),chs=$$('.ch'),LAST=chs.length-1;let narrow=innerWidth<900,still=calm,H=null;
+let calm=matchMedia('(prefers-reduced-motion:reduce)').matches;const cv=$('#home'),stage=$('#stage'),chs=$$('.ch'),LAST=chs.length-1;let narrow=innerWidth<900,still=calm,H=null;
 try{H=Home3D(cv,narrow,{season})}catch(e){console.warn(e)}
 const hx=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255);
 const DAY=['#b5e2f2','#c3e7f4','#d3edf5','#e3f1f0','#f5ebd2','#f2e0b8','#efd9ae','#071b3a'],BG=DAY.map(hx);
@@ -340,7 +340,11 @@ let scene='movie',picked=0,st=0;
 const keyOf=(i,ci,p)=>{if(i==0)return bl(HOME,WIDE(),wide0);if(i==3)return bl([5.15,.4,5.05,.8,.6,2.85,2.05,0],LIV,ci<3?0:ci>3?1:sm(.44,.56,p));if(i==5)return scene=='brunch'?[1.7,.5,2.0,.5,.5,2.45,1.95,0]:LIV;if(i==LAST)return bl(K[7],WIDE(),ci==LAST?sm(.44,.66,p):0);if(i!=4)return K[i];
  const w=H.s.w,y=.70,ph=.60,hw=(w*Math.cos(y)+6.8*Math.sin(y))/2,hh=(w*Math.sin(y)+6.8*Math.cos(y))*Math.sin(ph)/2,x=q.t=='town'?1.6:q.t=='house'?.9:.35;return[w/2-(q.t=='town'?.7:0),q.t=='condo'?-.5:.15,3.4+(q.t=='house'?.4:0),y,ph,hw+x,hh+(q.t=='condo'?1.75:q.t=='town'?1.7:1.15),0]};
 let cur=null,drag=0,dv=0,T=0,last=0,on=true,kick=0,hero=calm?99:0,wide0=calm?0:1,mode='',nx=0,game=null;
-let slow=0,res=1;const pace=ms=>{slow=slow*.94+ms*.06;if(slow>42&&res>.55&&T>3){res*=.82;slow=16;size()}};
+// A slow device gets fewer pixels; one that still can't manage 15 frames a second rests on the still picture, and the button plays it again.
+let slow=0,res=1,hard=0;
+const pace=ms=>{slow=slow*.94+Math.min(ms,200)*.06;hard=Math.max(0,hard+(ms>67?1:-1));if((slow>42&&T>3||hard>3)&&res>.55){res*=.82;slow=16;size()}if(hard>9&&!asked&&!game)rest()};
+let asked=false;const rest=()=>{calm=still=true;cur=null;hero=99;H.s.lid=0;H.settle();kick=2;hold()};
+const hold=()=>{$('#hold').ariaPressed=String(still);$('#hold').ariaLabel=$('#hold').title=still?'Play motion':'Pause motion'};
 const size=()=>{narrow=innerWidth<900;const d=Math.min(devicePixelRatio||1,narrow?1.75:1.6)*res,r=stage.getBoundingClientRect(),w=Math.round(r.width*d),h=Math.round(r.height*d);if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h}kick=2};
 const where=()=>{const ref=narrow?innerHeight*.74:innerHeight*.5;for(let i=0;i<chs.length;i++){const r=chs[i].getBoundingClientRect();if(ref<r.bottom||i==LAST)return[i,cl((ref-r.top)/r.height)]}};
 const ORDER=['living','kitchen','bath','bed'],RID={kitchen:0,bath:1,living:8,bed:9};
@@ -389,10 +393,10 @@ for(const n of['pointerup','pointercancel','pointerleave'])cv.addEventListener(n
 // ---- hours back
 const setScene=a=>{scene=a;$$('#acts button').forEach(b=>b.ariaPressed=String(b.dataset.a==a));kick=3};$$('#acts button').forEach(b=>b.onclick=()=>{picked=1;setScene(b.dataset.a)});setScene('movie');
 // ---- clock
-const loop=now=>{requestAnimationFrame(loop);const raw=now-last,dt=Math.min(.05,raw/1000||.016);last=now;if(!on||document.hidden)return;if(still&&kick<=0)return;if(!still){T+=dt;if(raw<200)pace(raw)}kick-=dt;frame(calm?1:dt);if(calm)H.settle()};
+const loop=now=>{requestAnimationFrame(loop);const raw=now-last,dt=Math.min(.05,raw/1000||.016);last=now;if(!on||document.hidden)return;if(still&&kick<=0)return;if(!still){T+=dt;if(raw<1500)pace(raw)}kick=calm?Math.min(kick,1.2)-.3:kick-dt;frame(calm?1:dt);if(calm)H.settle()};
 if(H){size();addEventListener('resize',size);new IntersectionObserver(e=>{on=e[0].isIntersecting;kick=2;document.documentElement.classList.toggle('past',!on&&e[0].boundingClientRect.top<0)},{rootMargin:'80px'}).observe($('#story'));addEventListener('scroll',()=>kick=2,{passive:true});upd();if(calm){H.s.lid=0;H.settle();$('#hold').hidden=true}requestAnimationFrame(loop);window.__nr={H,frame,q,upd,start,stop,setScene(a){picked=1;setScene(a)},get T(){return T},set T(v){T=v},set hero(v){hero=v},get game(){return game}}}
 else{$('#hold').hidden=true;$('#game').hidden=true;$('#game').style.display='none';document.documentElement.classList.add('flat');upd();$$('.tick li').forEach(l=>l.classList.add('on'));$('#amt').textContent='$'+goal}
-$('#hold').onclick=()=>{still=!still;$('#hold').ariaPressed=String(still);$('#hold').ariaLabel=$('#hold').title=still?'Play motion':'Pause motion'};
+$('#hold').onclick=()=>{still=!still;if(!still){calm=false;asked=true}hold()};
 // ---- controls
 // On a phone a chapter taller than the space under the picture sticks by its end, so its buttons are never out of reach (--h in css/home3d.css).
 if(window.ResizeObserver){const ro=new ResizeObserver(E=>E.forEach(e=>e.target.style.setProperty('--h',Math.ceil(e.target.offsetHeight)+'px')));$$('.ch>div').forEach(d=>ro.observe(d))}

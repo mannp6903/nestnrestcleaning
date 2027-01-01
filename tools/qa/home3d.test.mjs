@@ -157,6 +157,25 @@ export default async function () {
     } finally { await br.close(); await b.close(); }
   });
 
+  // Each frame is made to look 400 ms long, as on a computer with no graphics card.
+  test("home 3d: a device too slow for the animation rests on a still picture, and can play it again", async () => {
+    const b = await buildWith(SOON), br = await gl();
+    try {
+      const p = await newPage(br, { width: 390, height: 844, isMobile: true });
+      await p.addInitScript(() => { let t = 0; window.requestAnimationFrame = (f) => setTimeout(() => f(t += 400), 4); });
+      await p.goto(b.url + "/");
+      await p.waitForSelector('#hold[aria-pressed="true"]');
+      assert(await p.getAttribute("#hold", "aria-label") === "Play motion", "the button offers to play it");
+      const before = await p.evaluate(() => window.__nr.T);
+      await p.waitForTimeout(400);
+      assert(await p.evaluate(() => window.__nr.T) === before, "and nothing moves on its own");
+      await p.click("#hold");
+      await p.waitForFunction((t) => window.__nr.T > t, before);
+      assert(await p.getAttribute("#hold", "aria-pressed") === "false", "playing again is the visitor's choice, and it sticks");
+      assert(!p.errors.length, p.errors.join("; "));
+    } finally { await br.close(); await b.close(); }
+  });
+
   test("home 3d: the cleaning game starts, finishes and stops", async () => {
     const b = await buildWith(SOON), br = await gl();
     try {

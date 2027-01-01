@@ -140,6 +140,24 @@ Mann is still getting the business ready and asked for the site to say so, so pe
   flow stays tested; `tools/qa/launch.test.mjs` builds the closed version and checks the notice, that nothing on any page
   can send a request, and that the open site has no trace of it.
 
+## SEO audit and fixes (1 January 2027)
+
+- **Words people search:** titles and headings say "house cleaning", "cleaning services" and the place. A service keeps its own name
+  everywhere (`Kitchen & Bath Detailing`); only its title in Google uses the words people type (`SEARCH_NAME` in `tools/build.mjs`).
+  The place is the second line of a service page's h1 (`.h1-place`), so the name still glides in from its card.
+- **Titles are 60 characters at most.** "| Nest & Rest" goes when it wouldn't fit: Google shows the site's name above the title anyway.
+- **The price page and the price guide no longer answer the same question.** `/pricing/` answers "How much does house cleaning cost in
+  Scarborough and North York?"; the guide answers the wider "in Toronto" question, with our prices as the worked example. No year in
+  its title: "Prices reviewed" carries the date.
+- **Opening soon:** every page's closing band, quote card and guide leads to the waitlist. No link inside a page leads to `/book/`.
+- **Condo page** (`/services/condo-cleaning/`): built from facts already on the site. Add another page like it only when Search Console
+  shows people looking for it, and no more neighbourhood pages until there are real jobs to put on them: the two district pages and the
+  twelve neighbourhood pages already share much of their wording.
+- **Wording that waited for opening:** lines that described past clients ("a big part of our work here", "most offices begin with")
+  now say what we offer. Bring them back once they're true.
+- **Left out on purpose:** `llms.txt` (Google has said it doesn't need one), star ratings in structured data (there are no reviews yet), and
+  Mann's own website as a `sameAs` link (add it to `OWNER` in `tools/build.mjs` if it should count as the founder's profile).
+
 ## DESIGN.md, scroll rises and chat suggestions (6 November 2026)
 
 Mann asked for the site to be rated and then improved as far as possible (design, motion, the assistant).

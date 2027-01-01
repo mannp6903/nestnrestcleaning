@@ -103,6 +103,7 @@ const district = (slug) => C.areas.find((a) => a.slug === slug);
 const hoodPages = C.neighbourhoods || [];
 const hoodBySlug = Object.fromEntries(hoodPages.map((h) => [h.slug, h]));
 const hoodPath = (h) => `areas/${h.district}/${h.slug}/`;
+const CONDO_PATH = "services/condo-cleaning/";
 const hoodByName = (name) => hoodPages.find((h) => h.name === name);
 const waLink = (msg) => B.whatsapp ? `https://wa.me/${B.whatsapp}?text=${encodeURIComponent(msg)}` : "";
 const WA_HELLO = `Hi ${B.ownerFirstName}, I'd like to ask about a clean.`;
@@ -130,12 +131,15 @@ if (SOON) Object.assign(ACT, { book: SOON_BADGE, short: SOON_BADGE, again: SOON_
 // The waitlist form is on the 3D home page while it's opening soon; the privacy policy describes it then.
 const WAITLIST = SOON && HOME3D;
 const soonBadge = () => `<span class="soon-badge">${ic("i-clock")}<span>${esc(SOON_BADGE)}</span></span>`;
+// The waitlist is the one thing a visitor can do before opening, so every page offers it, not only the home page.
+const joinBtn = (L, cls) => WAITLIST ? `<a class="${cls}" href="${L("#waitlist")}" data-track="waitlist_click">Join the waitlist</a>` : "";
 // In place of a form while the business is getting ready.
 const soonBox = (L, title) => `<div class="soon-box" data-soon>
         <p>${soonBadge()}</p>
         <p class="soon-title">${esc(title)}</p>
         <p>${esc(SOON_NOTE)}</p>
-        <a class="text-link" href="${L("pricing/")}">See prices ${ic("i-arrow")}</a>
+        ${WAITLIST ? `<p>${joinBtn(L, "btn btn-primary")}</p>
+        ` : ""}<a class="text-link" href="${L("pricing/")}">See prices ${ic("i-arrow")}</a>
       </div>`;
 // The page's main booking button. While opening soon, it points to the prices instead.
 const bookBtn = (L, cls = "btn btn-primary") => SOON
@@ -216,7 +220,7 @@ function addonStatus(key, id) {
 }
 const addonsWith = (key, status) => C.addons.filter((a) => addonStatus(key, a.id) === status);
 // ic is declared further down; the wrapper only reads it when a guide page is built.
-const guides = guideList({ C, B, esc, money, price, hours, listJoin, afterDiscount, guarantee: GUARANTEE_LINE, priceAnswer: () => pricingAnswer(), ic: (...a) => ic(...a) });
+const guides = guideList({ C, B, esc, money, price, hours, listJoin, afterDiscount, guarantee: GUARANTEE_LINE, allIn: () => ALL_IN, soon: SOON, joinLink: (L) => joinBtn(L, "text-link"), ic: (...a) => ic(...a) });
 
 function price(key, beds, baths, home = "condo") {
   const s = C.services[key];
@@ -442,7 +446,7 @@ function footer(L) {
       <div class="footer-cols">
         <div>
           <p class="label">Services</p>
-          <ul>${allServices.map((s) => `<li><a href="${L("services/" + s.slug + "/")}">${esc(s.menuName)}</a></li>`).join("")}</ul>
+          <ul>${allServices.map((s) => `<li><a href="${L("services/" + s.slug + "/")}">${esc(s.menuName)}</a></li>`).join("")}<li><a href="${L(CONDO_PATH)}">Condo Cleaning</a></li></ul>
         </div>
         <div>
           <p class="label">Areas</p>
@@ -739,6 +743,13 @@ function faqBlock(tag, title = "Questions, answered.", cls = "", aside = "") {
   return { html, schema };
 }
 
+// The guides that answer what a visitor to this page asks next, beside its questions.
+const relatedGuides = (L, slugs) => `<div class="faq-guides"><p class="label">Related guides</p><ul>${slugs.map((slug) => {
+  const g = guides.find((x) => x.slug === slug);
+  if (!g) throw new Error(`relatedGuides: there's no guide "${slug}" in tools/guides.mjs`);
+  return `<li><a href="${L("guides/" + g.slug + "/")}">${esc(g.h1)}</a></li>`;
+}).join("")}</ul></div>`;
+
 // cta: { href, label, track } replaces the booking button, for pages whose next step is a form of their own.
 function finalCta(L, title = "Come home to it.", text = `${ACT.minutes} No payment until it's done.`, cta = null) {
   // Opening soon: one honest message on every page, pointing to the prices; nothing to send, no email button.
@@ -746,7 +757,7 @@ function finalCta(L, title = "Come home to it.", text = `${ACT.minutes} No payme
   <div class="wrap final-inner">
     <h2>${esc(SOON_BADGE)}.</h2>
     <p>${esc(SOON_NOTE)}</p>
-    <div class="cta-row"><a class="btn btn-light" href="${L("pricing/")}">See prices</a></div>
+    <div class="cta-row">${WAITLIST ? joinBtn(L, "btn btn-light") + `<a class="btn btn-ghost-light" href="${L("pricing/")}">See prices</a>` : `<a class="btn btn-light" href="${L("pricing/")}">See prices</a>`}</div>
   </div>
 </section>`;
   return `<section class="final-cta">
@@ -775,6 +786,8 @@ const placeSchema = (a) => ({ "@type": "Place", name: a.name + ", Toronto, ON", 
 // The business in Google's and AI assistants' terms. One node, one @id, on every page, so every page describes the same
 // business with the same facts. Every listing in business (Google, Facebook, Instagram, Yelp, HomeStars) goes in sameAs.
 const BIZ_ID = SITE + "/#business";
+// Mann, described once: the business's founder and every guide's author point to the same person.
+const OWNER = { "@type": "Person", "@id": SITE + "/#owner", name: B.owner, jobTitle: "Founder & Owner", url: SITE + "/vision/", image: SITE + "/assets/founder-mann-patel.jpg" };
 const PROFILES = ["googleBusinessUrl", "facebookUrl", "instagramUrl", "yelpUrl", "homestarsUrl"].map((k) => B[k]).filter(Boolean);
 const serviceId = (s) => SITE + "/services/" + s.slug + "/#service";
 // What a service's "from" price is for (the base in js/config.js): the smallest home, a condo.
@@ -806,10 +819,10 @@ const reviewSchema = () => (C.reviews || []).map((r) => ({
 function businessSchema({ reviews = false } = {}) {
   return {
     "@context": "https://schema.org", "@type": "HouseCleaningService", "@id": BIZ_ID,
-    name: B.name, slogan: B.tagline, description: "Home cleaning in Scarborough and North York, Toronto: regular, deep, move-in and move-out cleaning with a clear price before you book and payment after the clean.",
+    name: B.name, slogan: B.tagline, description: "House cleaning services in Scarborough and North York, Toronto: regular, deep, move-in and move-out cleaning for condos, townhouses and houses, with a clear price before you book and payment after the clean.",
     url: SITE + "/", logo: SITE + "/assets/logo.png", image: [SITE + "/assets/og-image.jpg", SITE + "/assets/icon-512.png"],
     ...(PHONE ? { telephone: B.phone } : {}), email: B.email, priceRange: "$$", currenciesAccepted: C.currency, paymentAccepted: "Cash, Credit Card, Debit Card, Interac e-Transfer",
-    founder: { "@type": "Person", name: B.owner, jobTitle: "Founder & Owner", image: SITE + "/assets/founder-mann-patel.jpg" },
+    founder: OWNER,
     address: { "@type": "PostalAddress", addressLocality: "Toronto", addressRegion: B.region, addressCountry: "CA" },
     areaServed: C.areas.map(placeSchema),
     openingHoursSpecification: [{ "@type": "OpeningHoursSpecification", dayOfWeek: C.openDays.map((d) => ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d]), opens: C.opens, closes: C.closes }],
@@ -860,7 +873,7 @@ function placeAnswer(place, fsas, typical) {
   const local = th ? ` For a ${th.label}, common in ${esc(place)}, a regular clean is ${money(price("regular", th.bd, th.ba, th.t))} (${money(afterDiscount(price("regular", th.bd, th.ba, th.t), C.frequencies.biweekly.discount))} a visit every 2 weeks) and a deep clean ${money(price("deep", th.bd, th.ba, th.t))}.` : "";
   return `A regular clean of a 1-bedroom, 1-bathroom condo in ${esc(place)} costs ${r("condo")} with ${esc(B.name)}${firstVisit(price("regular", 1, 1))}. The same size of townhouse is ${r("town")} and a house ${r("house")}.${local} A deep clean starts at ${money(C.services.deep.base)} and a move-out clean at ${money(C.services.move.base)}. ${ALL_IN}${where}`;
 }
-// The whole price list in one paragraph: the pricing page and the price guide both open with it.
+// The whole price list in one paragraph, which the pricing page opens with. (The price guide answers a wider question, in tools/guides.mjs.)
 function pricingAnswer() {
   const R = C.services.regular;
   return `With ${esc(B.name)}, a regular clean of a 1-bedroom, 1-bathroom condo costs ${money(R.base)}, a deep clean ${money(C.services.deep.base)} and a move-in or move-out clean ${money(C.services.move.base)}${FOUNDING_ON ? `, and our first ${founding.spots} households get ${founding.percent}% off their first visit` : ""}. Each extra bedroom adds ${money(R.perBed)} and each extra bathroom ${money(R.perBath)} to a regular clean, townhouses add ${Math.round((C.homeTypes.town.factor - 1) * 100)}% and houses ${Math.round((C.homeTypes.house.factor - 1) * 100)}%, and a regular clean booked every 2 weeks is ${C.frequencies.biweekly.discount}% less. You see your price before you book. ${ALL_IN}`;
@@ -881,6 +894,7 @@ function answerBlock(L, { q, a, id = "answer", hue = "", inHero = false }) {
 }
 
 /* ---------- page shell ---------- */
+const TITLE_MAX = 60;
 // A heading's closing full stop goes in .stop, which css/site.css pulls in: the glyph's wide left side-bearing leaves a gap at display sizes.
 // Only h1 and h2, and only a stop that ends a line (before <br>, a closing </span> or the end of the heading). The words don't change.
 const tidyStops = (html) => html.replace(/<(h[12])(\b[^>]*)>([\s\S]*?)<\/\1>/g, (m, tag, attrs, inner) =>
@@ -888,15 +902,18 @@ const tidyStops = (html) => html.replace(/<(h[12])(\b[^>]*)>([\s\S]*?)<\/\1>/g, 
 function page({ depth, pathOut, title, description, body, schemas = [], pageType, minimal = false, noBar = false, noindex = false, ogImage = "assets/og-image.jpg", own = false }) {
   const L = linker(depth);
   const canonical = SITE + "/" + pathOut.replace(/index\.html$/, "");
-  // Titles end in the short brand name so Google doesn't cut them off.
-  const shortTitle = title.replace(" | " + B.name, " | " + BRAND_SHORT);
+  // Titles end in the short brand name, and only when it fits: Google cuts a title at about 60 characters, and shows the site's name above it anyway.
+  const branded = title.replace(" | " + B.name, " | " + BRAND_SHORT);
+  const shortTitle = branded.length > TITLE_MAX ? title.replace(" | " + B.name, "") : branded;
+  if (!noindex && shortTitle.length > TITLE_MAX) throw new Error(`${pathOut}: its title is ${shortTitle.length} characters, over ${TITLE_MAX}: "${shortTitle}"`);
   // Every page carries the business first, so a crawler that reads one page gets the whole business and every "@id" resolves.
   // It's in the HTML itself: the AI crawlers don't run JavaScript.
   const ld = [businessSchema({ reviews: pageType === "home" }), ...schemas].filter(Boolean).map((s) => `<script type="application/ld+json">${JSON.stringify(s)}</script>`).join("\n");
   const headInner = `${THEME_BOOT}
 <title>${esc(shortTitle)}</title>
 <meta name="description" content="${esc(description)}">
-${noindex ? '<meta name="robots" content="noindex">\n' : ""}<meta name="theme-color" content="${own ? "#B5E2F2" : "#FFFFFF"}">
+<meta name="robots" content="${noindex ? "noindex" : "max-image-preview:large"}">
+<meta name="theme-color" content="${own ? "#B5E2F2" : "#FFFFFF"}">
 <link rel="canonical" href="${canonical}">
 <meta property="og:type" content="${pageType === "article" ? "article" : "website"}">
 <meta property="og:locale" content="en_CA">
@@ -907,7 +924,7 @@ ${noindex ? '<meta name="robots" content="noindex">\n' : ""}<meta name="theme-co
 <meta property="og:image" content="${SITE}/${ogImage}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="${esc(B.name)}: ${esc(B.tagline)} Home cleaning in Scarborough and North York.">
+<meta property="og:image:alt" content="${esc(B.name)}: ${esc(B.tagline)} House cleaning in Scarborough and North York.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(shortTitle)}">
 <meta name="twitter:description" content="${esc(description)}">
@@ -954,8 +971,11 @@ ${bodyInner}
 </html>
 `;
   const file = path.join(OUT, pathOut);
+  const out = own ? html : tidyStops(html);
+  const same = fs.existsSync(file) && substance(fs.readFileSync(file, "utf8")) === substance(out);
+  lastmod[canonical] = lastmod[canonical] || (same && sitemapWas[canonical]) || TODAY;
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, own ? html : tidyStops(html));
+  fs.writeFileSync(file, out);
   return canonical;
 }
 
@@ -1053,7 +1073,7 @@ function homeServices(L) {
     <div class="price-facts">
       <div class="pf" id="plans">
         <h3>Save with a plan</h3>
-        <ul>${plans.map((k) => { const f = C.frequencies[k]; return `<li data-plan="${k}"><a href="${L("book/")}?s=regular&amp;f=${k}" data-track="plan_click">Choose ${esc(f.label.toLowerCase())}</a>${f.recommended ? '<small class="plan-flag">Recommended</small>' : ""}<b>${f.discount}% off</b></li>`; }).join("")}</ul>
+        <ul>${plans.map((k) => { const f = C.frequencies[k]; return `<li data-plan="${k}"><a href="${SOON ? L("pricing/#plans") : `${L("book/")}?s=regular&amp;f=${k}`}" data-track="plan_click">${SOON ? esc(f.label) : `Choose ${esc(f.label.toLowerCase())}`}</a>${f.recommended ? '<small class="plan-flag">Recommended</small>' : ""}<b>${f.discount}% off</b></li>`; }).join("")}</ul>
         <p>Every visit. Pause or change with ${C.policies.cancelNoticeHours} hours' notice.</p>
       </div>
       <div class="pf">
@@ -1136,8 +1156,14 @@ function changeForm(L) {
 
 /* ---------- home ---------- */
 const urls = [];
-// Pages with a known last-change date (the guides) give it to the sitemap; every other page says today.
+// When each page last changed, for the sitemap. The guides give their own dates. Every other page keeps the date it already
+// has in sitemap.xml until its words, title or structured data change: Google ignores dates that move on every build.
 const lastmod = {};
+const sitemapWas = fs.existsSync(path.join(OUT, "sitemap.xml"))
+  ? Object.fromEntries([...fs.readFileSync(path.join(OUT, "sitemap.xml"), "utf8").matchAll(/<loc>([^<]+)<\/loc><lastmod>([^<]+)<\/lastmod>/g)].map((m) => [m[1], m[2]])) : {};
+// What counts as the page: not the header, the footer, the file versions or the year in the copyright line.
+const substance = (html) => [/<title>[\s\S]*?<\/title>/, /<meta name="description"[^>]*>/, /<script type="application\/ld\+json">[\s\S]*<\/script>(?=\n)/, /<main[\s\S]*<\/main>/]
+  .map((re) => (html.match(re) || [""])[0]).join("\n").replace(/\?v=[0-9a-f]{8}/g, "").replace(/© \d{4}/g, "©");
 const homeFaq = faqBlock("home", "Questions, answered.");
 const example = { beds: 2, baths: 1 };
 const examplePrice = price("regular", example.beds, example.baths);
@@ -1155,7 +1181,7 @@ function plansGrid(L) {
           <p class="plan-name">${esc(f.label)}</p>
           <p class="plan-price"><b data-plan-price>${money(afterDiscount(examplePrice, f.discount))}</b><span>per visit</span></p>
           <p class="plan-save">${f.discount ? `Save ${f.discount}%` : "No commitment"}</p>
-          <a class="btn btn-primary btn-sm plan-go" href="${L("book/")}?s=regular&amp;f=${k}" data-track="plan_click">Choose ${esc(f.label.toLowerCase())}</a>
+          ${SOON ? "" : `<a class="btn btn-primary btn-sm plan-go" href="${L("book/")}?s=regular&amp;f=${k}" data-track="plan_click">Choose ${esc(f.label.toLowerCase())}</a>`}
         </div>`;
       }).join("")}
     </div>`;
@@ -1297,12 +1323,12 @@ function contactSection(L) {
 
 const HOME_META = {
   depth: 0, pathOut: "index.html", pageType: "home",
-  title: `Home Cleaning in Scarborough & North York | ${B.name}`,
-  description: `Careful home cleaning in Scarborough and North York, Toronto, from ${money(C.services.regular.base)}. See your price in seconds, book in two minutes, pay after your clean.`,
+  title: `House Cleaning in Scarborough & North York | ${B.name}`,
+  description: `House cleaning in Scarborough and North York, Toronto, from ${money(C.services.regular.base)}, done by ${B.ownerFirstName}, the owner. See your price in seconds. No deposit: you pay after your clean.`,
   schemas: [websiteSchema(), homeFaq.schema],
 };
 if (HOME3D) urls.push(page({ ...HOME_META, own: true, body: (L) => home3d(L, {
-  C, B, SOON, SOON_BADGE, SOON_NOTE, ACT, SENT_VIA, PHONE, ADDR, YEAR, TAX_TEXT, GUARANTEE_LINE, HOST_PATH, CAL, allServices,
+  C, B, SOON, SOON_BADGE, SOON_NOTE, ACT, SENT_VIA, PHONE, ADDR, YEAR, TAX_TEXT, GUARANTEE_LINE, HOST_PATH, CONDO_PATH, CAL, allServices,
   plans: Object.keys(C.frequencies).filter((k) => C.frequencies[k].discount), faqs: C.faqs.filter((f) => f.on.includes("home")),
   social: socialLinks(), esc, money, afterDiscount, hours
 }) }));
@@ -1389,8 +1415,9 @@ ${contactSection(L)}
 }));
 
 /* ---------- booking ---------- */
-urls.push(page({
-  depth: 1, pathOut: "book/index.html", pageType: "book", minimal: true, noBar: true,
+// Opening soon: the page only says so, which helps nobody who searches, so it stays out of Google and the sitemap until bookings open.
+const bookUrl = page({
+  depth: 1, pathOut: "book/index.html", pageType: "book", minimal: true, noBar: true, noindex: SOON,
   title: SOON ? `${SOON_BADGE} | ${B.name}` : `${CAL ? "Book" : "Request"} a Clean | ${B.name}`,
   description: SOON ? SOON_NOTE : CAL
     ? "Book your home cleaning online in about two minutes. See your price, pick a time on our calendar, and pay after the clean."
@@ -1404,8 +1431,9 @@ urls.push(page({
     <h1>Not taking bookings yet</h1>
     <p class="lede">${esc(SOON_NOTE)}</p>
     <div class="cta-row">
-      <a class="btn btn-primary" href="${L("pricing/")}">See prices ${ic("i-arrow")}</a>
-      <a class="text-link" href="${L()}">Back to the home page ${ic("i-arrow")}</a>
+      ${WAITLIST ? `${joinBtn(L, "btn btn-primary")}
+      <a class="text-link" href="${L("pricing/")}">See prices ${ic("i-arrow")}</a>` : `<a class="btn btn-primary" href="${L("pricing/")}">See prices ${ic("i-arrow")}</a>
+      <a class="text-link" href="${L()}">Back to the home page ${ic("i-arrow")}</a>`}
     </div>
   </div>
 </section>`;
@@ -1633,7 +1661,8 @@ urls.push(page({
   </div>
 </section>`;
   }
-}));
+});
+if (!SOON) urls.push(bookUrl);
 
 // Extras with what each price covers. With a service key, each line follows that service's scope rule.
 function extrasList(key) {
@@ -1697,14 +1726,24 @@ function scopeMore(L, k) {
   return `<div class="scope-more"><p>Need something that isn't part of this clean? ${esc(o.name)} includes ${count}${best.o === "move" ? ", for an empty home" : ""}.</p><a class="text-link" href="${L("services/" + o.slug + "/#included")}">See ${esc(o.menuName)} ${ic("i-arrow")}</a></div>`;
 }
 
+// What people type for each clean, for the page's title in Google (the service keeps its own name everywhere else).
+const SEARCH_NAME = { regular: "Regular House Cleaning", deep: "Deep Cleaning", move: "Move-Out & Move-In Cleaning", detail: "Kitchen & Bathroom Cleaning", residence: "Large Home Cleaning", office: "Office Cleaning" };
+const SERVICE_GUIDES = {
+  regular: ["how-often-should-you-clean-your-home", "how-to-prepare-for-a-house-cleaner", "house-cleaning-cost-toronto"],
+  deep: ["deep-cleaning-vs-regular-cleaning", "how-to-prepare-for-a-house-cleaner"],
+  move: ["move-out-cleaning-checklist", "house-cleaning-cost-toronto"],
+  detail: ["deep-cleaning-vs-regular-cleaning", "how-often-should-you-clean-your-home"]
+};
+// The place in a service page's heading, under the service's name.
+const h1Place = ` <span class="h1-place">in ${esc(B.areaLabel)}</span>`;
 for (const k of svcKeys) {
   const s = C.services[k];
   const trail = [["Home", ""], [s.name, "services/" + s.slug + "/"]];
-  const fq = faqBlock(k, undefined, "section-tint");
+  const fq = faqBlock(k, undefined, "section-tint", SERVICE_GUIDES[k] ? relatedGuides(linker(2), SERVICE_GUIDES[k]) : "");
   const others = allServices.filter((o) => o.key !== k);
   urls.push(page({
     depth: 2, pathOut: `services/${s.slug}/index.html`, pageType: "service",
-    title: `${s.name} in Scarborough & North York | ${B.name}`,
+    title: `${SEARCH_NAME[k] || s.name} in Scarborough & North York | ${B.name}`,
     description: metaDesc(`${s.name} in Scarborough and North York from ${money(s.base)}.`, s.short, "Price online, pay after the clean."),
     schemas: [
       { "@context": "https://schema.org", "@type": "Service", "@id": serviceId(s), name: s.name, serviceType: s.name, description: s.intro, provider: { "@id": BIZ_ID }, areaServed: C.areas.map(placeSchema), offers: { "@type": "Offer", priceCurrency: C.currency, price: s.base, description: `From, for ${fromFor(k)}. Products and equipment included. ${TAX_TEXT}.` } },
@@ -1716,7 +1755,7 @@ for (const k of svcKeys) {
   <div class="wrap hero-grid">
     <div class="hero-copy">
       ${s.tag ? `<p class="kicker">${esc(s.tag)}</p>` : ""}
-      <h1 class="display display-sub"${vtName(k)}>${esc(s.name)}</h1>
+      <h1 class="display display-sub"${vtName(k)}>${esc(s.name)}${h1Place}</h1>
       <p class="lede">${esc(s.intro)}</p>
       <dl class="facts">
         <div><dt>From</dt><dd data-from="${k}">${money(s.base)}</dd></div>
@@ -1778,6 +1817,90 @@ ${finalCta(L)}`
   }));
 }
 
+/* ---------- condo cleaning ---------- */
+// Not another service: the regular, deep and move-out cleans for the home most of our prices start from, with what a condo needs
+// that a house doesn't (the front desk, the elevator, parking). Prices, tasks and promises all come from js/config.js.
+{
+  const trail = [["Home", ""], ["Condo Cleaning", CONDO_PATH]];
+  const fq = faqBlock("condo", "Condo cleaning questions.", "", relatedGuides(linker(2), ["how-often-should-you-clean-your-home", "how-to-prepare-for-a-house-cleaner", "move-out-cleaning-checklist"]));
+  const R = C.services.regular, D = C.services.deep, M = C.services.move;
+  const sizes = [[1, 1], [2, 1], [2, 2], [3, 2]];
+  const cleans = [
+    ["regular", "For a condo you live in", `${R.intro}`],
+    ["deep", "Before a regular plan, or after a few months", `${D.intro}`],
+    ["move", "For an empty unit", `${M.intro}`]
+  ];
+  const places = hoodPages.filter((h) => h.condo || h.typical === "condo" || /condo|apartment/i.test(h.intro));
+  urls.push(page({
+    depth: 2, pathOut: CONDO_PATH + "index.html", pageType: "service",
+    title: `Condo Cleaning in Scarborough & North York | ${B.name}`,
+    description: metaDesc(`Condo and apartment cleaning in Scarborough and North York from ${money(R.base)}.`, "Regular, deep and move-out cleans, priced by bedrooms and bathrooms.", "Pay after the clean."),
+    schemas: [
+      { "@context": "https://schema.org", "@type": "Service", "@id": SITE + "/" + CONDO_PATH + "#service", name: "Condo cleaning", serviceType: "Condo and apartment cleaning", url: SITE + "/" + CONDO_PATH, provider: { "@id": BIZ_ID }, areaServed: C.areas.map(placeSchema), offers: { "@type": "Offer", priceCurrency: C.currency, price: R.base, description: `From, for ${fromFor("regular")}. Products and equipment included. ${TAX_TEXT}.` } },
+      crumbSchema(trail), fq.schema
+    ],
+    body: (L) => `
+<section class="hero hero-sub hue-regular">
+  <div class="wrap">${breadcrumbs(L, trail)}</div>
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <p class="kicker">Condos and apartments</p>
+      <h1 class="display display-sub">Condo cleaning${h1Place}</h1>
+      <p class="lede">Your condo cleaned by ${esc(B.owner)}, the owner, every visit. Choose a regular, deep or move-out clean and see the price for your number of bedrooms and bathrooms before you book.</p>
+      <dl class="facts">
+        <div><dt>From</dt><dd data-from="regular">${money(R.base)}</dd></div>
+        <div><dt>Time on site</dt><dd>From ${R.hours} hrs</dd></div>
+        <div><dt>Payment</dt><dd>After the clean</dd></div>
+      </dl>
+      ${photo(L, "bedroom", { sizes: "(min-width: 960px) 520px, 92vw", cls: "hero-photo" })}
+    </div>
+    <div class="hero-pricer">${pricer(L, "regular", "Price your condo", { owner: true, home: "condo" })}</div>
+  </div>
+</section>
+
+${answerBlock(L, { q: "How much does condo cleaning cost in Scarborough and North York?", hue: "regular",
+    a: `With ${esc(B.name)}, a regular clean of a 1-bedroom, 1-bathroom condo or apartment costs ${money(price("regular", 1, 1))}${firstVisit(price("regular", 1, 1))}, a 2-bedroom, 1-bathroom condo ${money(price("regular", 2, 1))} and a 2-bedroom, 2-bathroom condo ${money(price("regular", 2, 2))}. Booked every 2 weeks, the 2-bedroom, 2-bathroom condo is ${money(afterDiscount(price("regular", 2, 2), C.frequencies.biweekly.discount))} a visit. Studios are priced as 1 bedroom. ${ALL_IN}` })}
+
+<section class="section" id="prices">
+  <div class="wrap split">
+    <div class="split-head">
+      <p class="label">Prices by size</p>
+      <h2>Condo cleaning prices.</h2>
+      <p class="muted">For the whole visit, with products and equipment included. Condos and apartments have our lowest prices: townhouses and houses cost more, for the stairs and extra floor space.</p>
+      <a class="text-link" href="${L("pricing/#extras")}">Oven, fridge, balcony and other extras ${ic("i-arrow")}</a>
+    </div>
+    <div class="table-scroll"><table class="price-table">
+      <caption class="sr-only">Condo cleaning prices by size and type of clean</caption>
+      <thead><tr><th scope="col">Condo size</th><th scope="col">Regular</th><th scope="col">Deep</th><th scope="col">Move-out</th></tr></thead>
+      <tbody>${sizes.map(([bd, ba]) => `<tr><th scope="row">${bd} bed, ${ba} bath</th>${["regular", "deep", "move"].map((k) => `<td data-price="${k}:${bd}:${ba}:condo">${money(price(k, bd, ba))}</td>`).join("")}</tr>`).join("")}</tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="section section-tint" id="cleans">
+  <div class="wrap">
+    <div class="section-head"><p class="label">Which clean</p><h2>Three ways to clean a condo.</h2></div>
+    <ul class="why-grid why-grid-3">${cleans.map(([k, when, text]) => `<li><span class="aud-ico">${ic(SVC_ICON[k] || "i-sparkle")}</span><h3>${esc(C.services[k].name)}</h3><p><strong>${esc(when)}.</strong> ${esc(text)}</p><p><a class="text-link" href="${L("services/" + C.services[k].slug + "/")}">What's included ${ic("i-arrow")}</a></p></li>`).join("")}</ul>
+  </div>
+</section>
+
+${condoGuide("Scarborough or North York")}
+
+${places.length ? `<section class="section section-tint" id="where">
+  <div class="wrap split">
+    <div class="split-head">
+      <p class="label">Where</p>
+      <h2>Condos we can reach.</h2>
+      <p class="muted">Every condo and apartment in ${C.areas.map((a) => `<a href="${L("areas/" + a.slug + "/")}">${esc(a.name)}</a>`).join(" and ")} is in our area. These neighbourhoods have a page of their own, with their postal codes and prices.</p>
+    </div>
+    <ul class="area-list">${places.map((h) => `<li><a href="${L(hoodPath(h))}"><span>${esc(h.name)}</span><small>${esc(h.fsas.join(", "))}</small>${ic("i-arrow")}</a></li>`).join("")}</ul>
+  </div>
+</section>` : ""}
+${fq.html}
+${finalCta(L, "Come home to a clean condo.")}`
+  }));
+}
+
 /* ---------- quote pages ---------- */
 for (const k of quoteKeys) {
   const q = C.quoteServices[k];
@@ -1786,8 +1909,8 @@ for (const k of quoteKeys) {
   const fq = faqBlock(k);
   urls.push(page({
     depth: 2, pathOut: `services/${q.slug}/index.html`, pageType: "quote",
-    title: `${q.name} in Scarborough & North York | ${B.name}`,
-    description: metaDesc(`${q.name} in Scarborough and North York, Toronto.`, q.short, "Request a free quote online."),
+    title: `${SEARCH_NAME[k] || q.name} in Scarborough & North York | ${B.name}`,
+    description: metaDesc(`${q.name} in Scarborough and North York, Toronto.`, q.short, "Free quote."),
     schemas: [
       { "@context": "https://schema.org", "@type": "Service", "@id": serviceId(q), name: q.name, serviceType: q.name, description: q.intro, provider: { "@id": BIZ_ID }, areaServed: C.areas.map(placeSchema) },
       crumbSchema(trail), fq.schema
@@ -1798,7 +1921,7 @@ for (const k of quoteKeys) {
   <div class="wrap hero-grid">
     <div class="hero-copy">
       <p class="kicker">By quote</p>
-      <h1 class="display display-sub"${vtName(k)}>${esc(q.name)}</h1>
+      <h1 class="display display-sub"${vtName(k)}>${esc(q.name)}${h1Place}</h1>
       <p class="lede">${esc(q.intro)}</p>
       <ul class="ticks">${q.includes.map((i) => `<li>${ic("i-check")}${esc(i)}</li>`).join("")}</ul>
       ${photo(L, SVC_PHOTO[k], { sizes: "(min-width: 960px) 520px, 92vw", cls: "quote-photo" })}
@@ -1935,7 +2058,7 @@ ${finalCta(L, "Ready for your next checkout?", `Tell me about your listing. I re
 /* ---------- pricing ---------- */
 {
   const trail = [["Home", ""], ["Pricing", "pricing/"]];
-  const fq = faqBlock("pricing", "Pricing questions.", "section-tint");
+  const fq = faqBlock("pricing", "Pricing questions.", "section-tint", relatedGuides(linker(1), ["house-cleaning-cost-toronto", "how-often-should-you-clean-your-home", "deep-cleaning-vs-regular-cleaning"]));
   const quotes = allServices.filter((s) => s.quote);
   const moveIncl = addonsWith("move", "included").map((a) => a.name.toLowerCase());
   const moveNone = addonsWith("move", "none").map((a) => a.name.toLowerCase());
@@ -1982,7 +2105,7 @@ ${priceExplainer()}
       ${offerNote()}
     </div>
     <div class="price-cards">
-      ${svcKeys.map((k) => { const s = C.services[k]; return `<article class="price-card" id="prices-${k}" data-tab-label="${esc(s.shortName || s.menuName.replace(/ Detailing$/, ""))}">
+      ${svcKeys.map((k) => { const s = C.services[k]; return `<section class="price-card" id="prices-${k}" aria-label="${esc(s.name)} prices" data-tab-label="${esc(s.shortName || s.menuName.replace(/ Detailing$/, ""))}">
         <div class="price-card-head">
           <h3><a href="${L("services/" + s.slug + "/")}">${esc(s.name)}</a></h3>
           <p class="price-card-from">From <b data-from="${k}">${money(s.base)}</b></p>
@@ -1993,7 +2116,7 @@ ${priceExplainer()}
           <a class="text-link" href="${L("services/" + s.slug + "/")}">What's included ${ic("i-arrow")}</a>
           ${SOON ? "" : `<a class="btn btn-primary btn-sm" href="${L("book/")}?s=${k}" data-track="book_click">${ACT.short}</a>`}
         </div>
-      </article>`; }).join("\n      ")}
+      </section>`; }).join("\n      ")}
     </div>
   </div>
 </section>
@@ -2006,7 +2129,7 @@ ${priceExplainer()}
       <p class="muted">Plans apply to regular cleaning. Pause or change your plan anytime with ${C.policies.cancelNoticeHours} hours' notice.</p>
     </div>
     ${plansGrid(L)}
-    <p class="fine">Choosing a plan opens the booking form with it selected, and your own home's price is worked out there. A plan discount and the founding discount aren't combined: your first visit gets the larger one. Discounted prices are rounded to the nearest dollar, and the discount shown is the difference, so every line adds up.</p>
+    <p class="fine">${SOON ? "" : "Choosing a plan opens the booking form with it selected, and your own home's price is worked out there. "}A plan discount and the founding discount aren't combined: your first visit gets the larger one. Discounted prices are rounded to the nearest dollar, and the discount shown is the difference, so every line adds up.</p>
   </div>
 </section>
 
@@ -2049,7 +2172,7 @@ ${priceExplainer()}
   </div>
 </section>
 ${fq.html}
-${finalCta(L, "See your price.", "Book in two minutes. No payment until it's done.")}`
+${finalCta(L, "See your price.")}`
   }));
 }
 
@@ -2077,13 +2200,14 @@ function jobsSection(list, title, cls = "section-tint") {
 </section>`;
 }
 // What to tell us for a condo clean. Built from the booking form's own questions: no building's rules are assumed.
-function condoGuide(name) {
+function condoGuide(name, more = "") {
   return `<section class="section" id="condo">
   <div class="wrap split">
     <div class="split-head">
       <p class="label">Condo cleans</p>
       <h2>Booking a condo clean in ${esc(name)}.</h2>
       <p class="muted">Most condo delays happen before the door opens. Tell us these when you book, and the visit starts on time.</p>
+      ${more}
     </div>
     <ul class="ticks condo-list">
       <li>${ic("i-check")}<span><strong>Concierge or front desk.</strong> Choose it under "Getting in" on the booking form. If your building registers visitors, tick that box and we'll give you the cleaner's name to pass on.</span></li>
@@ -2099,12 +2223,12 @@ function condoGuide(name) {
 const AREA_PHOTO = { scarborough: "kitchen", "north-york": "bedroom" };
 for (const a of C.areas) {
   const trail = [["Home", ""], [a.name, "areas/" + a.slug + "/"]];
-  const fq = faqBlock("area", `Cleaning in ${a.name}: questions.`);
+  const fq = faqBlock("area", `Cleaning in ${a.name}: questions.`, "", relatedGuides(linker(2), ["house-cleaning-cost-toronto", "how-to-prepare-for-a-house-cleaner"]));
   urls.push(page({
     depth: 2, pathOut: `areas/${a.slug}/index.html`, pageType: "area",
-    title: `House Cleaning in ${a.name}, Toronto | ${B.name}`,
-    description: metaDesc(`House cleaning in ${a.name}: ${a.neighbourhoods.slice(0, 4).join(", ")} and more.`, "See your price in seconds, book in two minutes, pay after your clean."),
-    schemas: [crumbSchema(trail), fq.schema, { "@context": "https://schema.org", "@type": "Service", name: `House cleaning in ${a.name}`, serviceType: "House cleaning", provider: { "@id": BIZ_ID }, areaServed: placeSchema(a) }],
+    title: `House Cleaning Services in ${a.name}, Toronto | ${B.name}`,
+    description: metaDesc(`House cleaning services in ${a.name} from ${money(C.services.regular.base)}: ${a.neighbourhoods.slice(0, 4).join(", ")} and more.`, "See your price in seconds.", "Pay after your clean."),
+    schemas: [crumbSchema(trail), fq.schema, { "@context": "https://schema.org", "@type": "Service", name: `House cleaning in ${a.name}`, url: `${SITE}/areas/${a.slug}/`, serviceType: "House cleaning", provider: { "@id": BIZ_ID }, areaServed: placeSchema(a) }],
     body: (L) => `
 <section class="hero hero-sub">
   <div class="wrap">${breadcrumbs(L, trail)}</div>
@@ -2141,7 +2265,7 @@ ${answerBlock(L, { q: `How much does house cleaning cost in ${a.name}?`, a: plac
 
 <section class="section">
   <div class="wrap">
-    <div class="section-head section-head-row"><div><p class="label">Services</p><h2>Every service, in ${esc(a.name)}.</h2></div><a class="text-link" href="${L("pricing/")}">See every price ${ic("i-arrow")}</a></div>
+    <div class="section-head section-head-row"><div><p class="label">Services</p><h2>Cleaning services in ${esc(a.name)}.</h2></div><a class="text-link" href="${L("pricing/")}">See every price ${ic("i-arrow")}</a></div>
     ${serviceCards(L, allServices, "svc-grid-compact")}
   </div>
 </section>
@@ -2176,8 +2300,8 @@ for (const h of hoodPages) {
   urls.push(page({
     depth: 3, pathOut: `${hoodPath(h)}index.html`, pageType: "area",
     title: `House Cleaning in ${h.name}, ${a.name} | ${B.name}`,
-    description: metaDesc(`House cleaning in ${h.name}, ${a.name} (${h.fsas.join(", ")}), from ${money(C.services.regular.base)}.`, "See your price in seconds, book in two minutes, pay after the clean."),
-    schemas: [crumbSchema(trail), { "@context": "https://schema.org", "@type": "Service", name: `House cleaning in ${h.name}`, serviceType: "House cleaning", provider: { "@id": BIZ_ID }, areaServed: { "@type": "Place", name: `${h.name}, ${a.name}, Toronto, ON`, containedInPlace: placeSchema(a) } }],
+    description: metaDesc(`House cleaning in ${h.name}, ${a.name} (${h.fsas.join(", ")}).`, `A regular clean of a ${th.label} is ${money(price("regular", th.bd, th.ba, th.t))}.`, "No deposit: you pay after the clean.", "See your price online."),
+    schemas: [crumbSchema(trail), { "@context": "https://schema.org", "@type": "Service", name: `House cleaning in ${h.name}`, url: `${SITE}/${hoodPath(h)}`, serviceType: "House cleaning", provider: { "@id": BIZ_ID }, areaServed: { "@type": "Place", name: `${h.name}, ${a.name}, Toronto, ON`, containedInPlace: placeSchema(a) } }],
     body: (L) => `
 <section class="hero hero-sub">
   <div class="wrap">${breadcrumbs(L, trail)}</div>
@@ -2225,7 +2349,7 @@ for (const h of hoodPages) {
   </div>
 </section>
 
-${h.condo ? condoGuide(h.name) : ""}
+${h.condo ? condoGuide(h.name, `<a class="text-link" href="${L(CONDO_PATH)}">Condo cleaning prices ${ic("i-arrow")}</a>`) : ""}
 ${jobsSection(jobs.filter((j) => j.neighbourhood === h.name), `Recent cleans in ${h.name}.`, h.condo ? "section-tint" : "")}
 ${localReviews((C.reviews || []).filter((r) => r.area === h.name), h.name)}
 ${near.length ? `<section class="section section-tint">
@@ -2248,7 +2372,7 @@ ${finalCta(L, `Book your ${h.name} clean.`)}`
 /* ---------- realtors and property managers ---------- */
 {
   const trail = [["Home", ""], ["Realtors & property managers", "realtors/"]];
-  const fq = faqBlock("realtors", "Questions from realtors.");
+  const fq = faqBlock("realtors", "Questions from realtors.", "", relatedGuides(linker(1), ["move-out-cleaning-checklist"]));
   const jobs = [
     ["i-sparkle", "Listing prep", "A deep clean before photos and the first showing, so the home looks its best online and in person.", `From ${money(C.services.deep.base)}`],
     ["i-box", "Move-out and move-in", "An empty-home clean inside every cabinet, drawer and closet, fridge and oven included, before closing or a new tenant.", `From ${money(C.services.move.base)}`],
@@ -2257,7 +2381,7 @@ ${finalCta(L, `Book your ${h.name} clean.`)}`
   ];
   urls.push(page({
     depth: 1, pathOut: "realtors/index.html", pageType: "realtors",
-    title: `Cleaning for Realtors & Property Managers in Scarborough & North York | ${B.name}`,
+    title: `Cleaning for Realtors & Landlords | Scarborough & North York`,
     description: metaDesc("Listing-prep, move-out and between-tenant cleaning for realtors, landlords and property managers in Scarborough and North York.", "Lockbox access, 7 days a week, pay after each clean."),
     schemas: [crumbSchema(trail), fq.schema, { "@context": "https://schema.org", "@type": "Service", name: "Cleaning for realtors and property managers", serviceType: "Move-out and listing preparation cleaning", provider: { "@id": BIZ_ID }, areaServed: C.areas.map(placeSchema) }],
     body: (L) => `
@@ -2266,7 +2390,7 @@ ${finalCta(L, `Book your ${h.name} clean.`)}`
   <div class="wrap hero-grid">
     <div class="hero-copy">
       <p class="kicker">For realtors, landlords &amp; property managers</p>
-      <h1 class="display display-sub">Show-ready, on your schedule.</h1>
+      <h1 class="display display-sub">Show-ready, on your schedule. <span class="h1-place">Cleaning for realtors and landlords in ${esc(B.areaLabel)}</span></h1>
       <p class="lede">Listing-prep, move-out and between-tenant cleaning across Scarborough and North York. Lockbox access, seven days a week, evenings included, and a receipt for every property.</p>
       <ul class="ticks">
         <li>${ic("i-check")}Cleaned the day before photos or a showing, whenever possible</li>
@@ -2412,7 +2536,7 @@ ${finalCta(L, "Or book a clean for yourself.", "You deserve a rest too. Book in 
     <div class="hero-copy guides-head">
       <p class="kicker">Guides</p>
       <h1 class="display display-sub">Helpful guides for a cleaner home.</h1>
-      <p class="lede">Straight answers to the questions we hear most, from ${esc(B.owner)}.</p>
+      <p class="lede">Straight answers about prices, checklists and how often to clean, from ${esc(B.owner)}.</p>
     </div>
   </div>
 </section>
@@ -2430,7 +2554,8 @@ for (const g of guides) {
   const modified = [g.modified || g.published, g.prices ? C.pricingVersion : ""].sort().pop();
   lastmod[SITE + "/guides/" + g.slug + "/"] = modified;
   const ans = g.answer ? g.answer() : null;
-  const others = guides.filter((o) => o.slug !== g.slug).slice(0, 3);
+  // The next three in the list, starting over at its end, so every guide is linked from others.
+  const at = guides.indexOf(g), others = [1, 2, 3].map((n) => guides[(at + n) % guides.length]);
   urls.push(page({
     depth: 2, pathOut: `guides/${g.slug}/index.html`, pageType: "article",
     title: `${g.title} | ${B.name}`,
@@ -2438,7 +2563,7 @@ for (const g of guides) {
     schemas: [crumbSchema(trail), {
       "@context": "https://schema.org", "@type": "Article", headline: g.h1, description: g.description,
       image: `${SITE}/assets/photos/${g.photo}-928.jpg`, datePublished: g.published, dateModified: modified,
-      author: { "@type": "Person", name: B.owner, jobTitle: "Founder & Owner" }, publisher: { "@id": BIZ_ID },
+      author: OWNER, publisher: { "@id": BIZ_ID },
       mainEntityOfPage: SITE + "/guides/" + g.slug + "/", inLanguage: "en-CA"
     }],
     body: (L) => `
@@ -2476,7 +2601,7 @@ ${finalCta(L)}`
   const trail = [["Home", ""], ["Our vision", "vision/"]];
   urls.push(page({
     depth: 1, pathOut: "vision/index.html", pageType: "vision",
-    title: `Our Vision | ${B.name}`,
+    title: `About ${B.owner} & Our Vision | ${B.name}`,
     description: `Why ${B.name} exists, what we believe, the promises we keep every visit, and where we're going. A note from founder ${B.owner}.`,
     schemas: [
       { "@context": "https://schema.org", "@type": "AboutPage", name: `Our vision | ${B.name}`, url: SITE + "/vision/", description: V.intro, about: { "@id": BIZ_ID } },
@@ -2621,7 +2746,7 @@ ${founding && founding.active
       <ul class="help-alt">
         <li><a class="text-link" href="${esc(mail("Change my booking", "Reference: NR-\nWhat I'd like to change: "))}" data-track="manage_change">${ic("i-mail")} Or email a change</a></li>
         <li><a class="text-link" href="${esc(mail("Cancel my booking", "Reference: NR-\n"))}" data-track="manage_cancel">${ic("i-mail")} Or email to cancel</a></li>
-        <li><a class="text-link" href="${L("book/")}" data-track="book_click">${ACT.again} ${ic("i-arrow")}</a></li>
+        <li>${SOON ? joinBtn(L, "text-link") || `<a class="text-link" href="${L("pricing/")}">See prices ${ic("i-arrow")}</a>` : `<a class="text-link" href="${L("book/")}" data-track="book_click">${ACT.again} ${ic("i-arrow")}</a>`}</li>
       </ul>
       <p class="fine">On the device you booked from, the booking form remembers your home and extras for ${DRAFT_DAYS} days, so booking again takes a moment.</p>
     </div>
@@ -2867,9 +2992,10 @@ ${THEME_BOOT}
 <link rel="stylesheet" href="${L404("css/site.min.css")}?v=${ASSET_V.css}"></head>
 <body data-page="404"><main class="section"><div class="wrap narrow">
 <a class="brand" href="${L404()}"><img class="logo-light" src="${L404("assets/logo.svg")}" alt="${esc(B.name)}" width="772" height="210" style="height:56px;width:auto"><img class="logo-dark" src="${L404("assets/logo-white.svg")}" alt="${esc(B.name)}" width="772" height="210" style="height:56px;width:auto"></a>
-<h1 class="display display-sub" style="margin-top:48px">This page has moved.</h1>
-<p class="lede">Everything you need is a tap away.</p>
-<p class="cta-row" style="margin-top:24px"><a class="btn btn-primary" href="${L404("book/")}">${ACT.book}</a> <a class="text-link" href="${L404()}">Go to the home page</a></p>
+<h1 class="display display-sub" style="margin-top:48px">Page not found.</h1>
+<p class="lede" style="margin-top:12px">The link may be old or mistyped. Here's where most people are headed.</p>
+<p class="cta-row" style="margin-top:24px"><a class="btn btn-primary" href="${L404("pricing/")}">See prices</a> <a class="text-link" href="${L404()}">Go to the home page</a></p>
+<ul class="article-list" style="margin-top:32px">${[...allServices.map((x) => ["services/" + x.slug + "/", x.name]), ...C.areas.map((a) => ["areas/" + a.slug + "/", "House cleaning in " + a.name]), ["guides/", "Cleaning guides"], ["help/", "Help with a booking"]].map(([u, t]) => `<li><a href="${L404(u)}">${esc(t)}</a></li>`).join("")}</ul>
 </div></main></body></html>
 `);
 }
@@ -2903,7 +3029,7 @@ if (!PREVIEW_DIR && !OUT_DIR) {
 if (!PREVIEW_DIR) {
   fs.writeFileSync(path.join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((u) => `  <url><loc>${u}</loc><lastmod>${lastmod[u] || TODAY}</lastmod></url>`).join("\n")}
+${urls.map((u) => `  <url><loc>${u}</loc><lastmod>${lastmod[u]}</lastmod></url>`).join("\n")}
 </urlset>
 `);
   fs.writeFileSync(path.join(OUT, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
